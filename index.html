@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pokémon Adventure</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Pokémon Avontuur</title>
 <style>
   :root {
     --panel: #f8f8f8; --ink: #222;
@@ -16,7 +16,7 @@
     font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
     color: var(--ink); overflow: hidden;
   }
-  #stage { position: relative; width: 100vw; height: 100vh; display:flex; align-items:center; justify-content:center; }
+  #stage { position: relative; width: 100vw; height: 100vh; height: 100dvh; display:flex; align-items:center; justify-content:center; }
   #game {
     position: relative;
     width: min(100vw, 177.7vh); height: min(56.25vw, 100vh);
@@ -115,9 +115,42 @@
   #dpad button:active { transform:translateY(2px); box-shadow:0 1px 0 #1b4f7d; }
   .dp-up{grid-column:2;grid-row:1;} .dp-left{grid-column:1;grid-row:2;}
   .dp-right{grid-column:3;grid-row:2;} .dp-down{grid-column:2;grid-row:3;}
+
+  /* "Rotate your device" prompt — this is a landscape game */
+  #rotate {
+    position: fixed; inset: 0; z-index: 200; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 30px; color: #fff;
+    background: radial-gradient(circle at 50% 40%, #2a75bb 0%, #173a5e 60%, #0d2237 100%);
+  }
+  #rotate .rot-icon { font-size: 72px; animation: rotwiggle 1.6s ease-in-out infinite; }
+  #rotate h2 { margin: 16px 0 6px; color: var(--accent); }
+  #rotate p { margin: 0; opacity: .9; font-size: 16px; }
+  @keyframes rotwiggle { 0%,100%{transform:rotate(-12deg);} 50%{transform:rotate(78deg);} }
+
+  /* On touch phones held upright, ask to rotate instead of showing a tiny letterbox */
+  @media (orientation: portrait) and (pointer: coarse) {
+    #rotate { display: flex; }
+  }
+
+  /* Short (landscape phone) screens: shrink controls so everything fits */
+  @media (max-height: 500px) {
+    button.big { font-size: 16px; padding: 8px 15px; margin: 4px; box-shadow: 0 3px 0 #c9a200; }
+    button.blue { box-shadow: 0 3px 0 #1b4f7d; } button.red { box-shadow: 0 3px 0 #a02208; }
+    .textbox { font-size: 15px; min-height: 40px; padding: 9px 13px; border-width: 3px; }
+    .hud { padding: 8px; gap: 7px; }
+    .hpcard { min-width: 150px; padding: 6px 9px; font-size: 12px; }
+    #playerCard { bottom: 120px; }
+    #dpad { grid-template-columns: repeat(3,46px); grid-template-rows: repeat(3,46px); gap: 5px; }
+  }
 </style>
 </head>
 <body>
+<div id="rotate">
+  <div class="rot-icon">📱</div>
+  <h2>Draai je apparaat opzij</h2>
+  <p>Dit Pokémon-avontuur speel je het best in liggende stand 🔄</p>
+</div>
 <div id="stage">
   <div id="game">
     <canvas id="cv" width="960" height="540"></canvas>
@@ -132,13 +165,13 @@
 
     <!-- Title -->
     <div id="titleScreen" class="screen active">
-      <h1>POKÉMON ADVENTURE</h1>
-      <p class="sub">A special quest made just for you ✨</p>
+      <h1>POKÉMON AVONTUUR</h1>
+      <p class="sub">Een speciale missie, speciaal voor jou gemaakt ✨</p>
       <div class="namebox">
-        <input id="nameInput" type="text" maxlength="14" placeholder="Type your name" autocomplete="off">
+        <input id="nameInput" type="text" maxlength="14" placeholder="Typ je naam" autocomplete="off">
         <button class="big" id="startBtn">Start!</button>
       </div>
-      <p class="hint">Tip: use the Arrow keys or W A S D to walk.</p>
+      <p class="hint">Tip: gebruik de pijltjestoetsen of W A S D om te lopen.</p>
     </div>
 
     <!-- Dialogue / battle HUD -->
@@ -154,35 +187,35 @@
         <div class="hpbar"><div id="enemyHp" class="hpfill"></div></div>
       </div>
       <div id="playerCard" class="hpcard">
-        <div class="hpname"><span id="playerHpName">You</span><span id="playerHpTxt">100/100</span></div>
+        <div class="hpname"><span id="playerHpName">Jij</span><span id="playerHpTxt">100/100</span></div>
         <div class="hpbar"><div id="playerHp" class="hpfill"></div></div>
       </div>
     </div>
 
     <!-- Win -->
     <div id="winScreen" class="screen">
-      <h1 id="winTitle">Congratulations!</h1>
+      <h1 id="winTitle">Gefeliciteerd!</h1>
       <p id="winText" style="font-size:clamp(16px,3vw,22px); max-width:70%"></p>
-      <button class="big" id="toPoemBtn">Read your poem 💌</button>
+      <button class="big" id="toPoemBtn">Lees je gedicht 💌</button>
     </div>
 
     <!-- Poem -->
     <div id="poemScreen" class="screen">
-      <h1 style="color:var(--accent); margin-top:0;">A poem for you 💌</h1>
+      <h1 style="color:var(--accent); margin-top:0;">Een gedicht voor jou 💌</h1>
       <div class="poem" id="poemBox"></div>
-      <button class="big blue" id="replayBtn" style="margin-top:20px;">Play again</button>
+      <button class="big blue" id="replayBtn" style="margin-top:20px;">Opnieuw spelen</button>
     </div>
   </div>
 </div>
 
 <script>
 /* ============================================================
-   ✏️  PASTE YOUR POEM HERE  (everything between the back-ticks)
+   ✏️  PLAK HIER JE GEDICHT  (alles tussen de back-ticks)
    ============================================================ */
 const POEM =
-`*** PASTE YOUR POEM HERE ***
+`*** PLAK HIER JE GEDICHT ***
 
-(Merry Christmas! 🎄)`;
+(Vrolijk Kerstfeest! 🎄)`;
 /* ============================================================ */
 
 
@@ -333,9 +366,9 @@ function drawOverworld(){
 
   // signpost guidance
   ctx.fillStyle = '#5b3b1a'; ctx.font = 'bold 15px Trebuchet MS'; ctx.textAlign = 'center';
-  if (!oakDone) ctx.fillText('↑ Talk to Professor Oak!', oakZone.x+oakZone.w/2, oakZone.y-6);
-  else if (!caughtLucario) ctx.fillText('↑ Wild grass — catch a Pokémon!', lucarioGrass.x+lucarioGrass.w/2, lucarioGrass.y-10);
-  else if (!trainerDone) ctx.fillText('↑ A Trainer wants to battle!', trainerZone.x+trainerZone.w/2, trainerZone.y-6);
+  if (!oakDone) ctx.fillText('↑ Praat met Professor Oak!', oakZone.x+oakZone.w/2, oakZone.y-6);
+  else if (!caughtLucario) ctx.fillText('↑ Wild gras — vang een Pokémon!', lucarioGrass.x+lucarioGrass.w/2, lucarioGrass.y-10);
+  else if (!trainerDone) ctx.fillText('↑ Een Trainer wil vechten!', trainerZone.x+trainerZone.w/2, trainerZone.y-6);
 
   drawPlayer();
 
@@ -415,16 +448,16 @@ let oakGiftShown = false, oakT = 0;
 function startOak(){
   flash(); STATE = 'OAK'; oakGiftShown = false; oakT = 0;
   const steps = [
-    `Hello there, ${playerName}! I'm Professor Oak.`,
-    `Every great adventure begins with a partner Pokémon by your side.`,
-    `Take this one — it's truly extraordinary... You received MEGA CHARIZARD X! 🔥`,
-    `Now head into the tall grass ahead. Weaken a wild Pokémon, then throw a Poké Ball to catch it!`,
+    `Hallo ${playerName}! Ik ben Professor Oak.`,
+    `Elk groot avontuur begint met een Pokémon-partner aan je zijde.`,
+    `Neem deze maar — hij is echt bijzonder... Je hebt MEGA CHARIZARD X gekregen! 🔥`,
+    `Loop nu het hoge gras in. Verzwak een wilde Pokémon en gooi dan een Poké Ball om hem te vangen!`,
   ];
   let i = 0;
   function show(){
     if (i === 2) oakGiftShown = true;
     const last = i === steps.length - 1;
-    setHud(steps[i], [{ label: last ? "Let's go! →" : 'Next ▶', cls:'blue', onClick: () => {
+    setHud(steps[i], [{ label: last ? "Kom op! →" : 'Verder ▶', cls:'blue', onClick: () => {
       i++;
       if (i >= steps.length){
         gotCharizard = true; oakDone = true; hideHud();
@@ -460,19 +493,19 @@ let ballAnim = { active:false, t:0 };
 
 // Each Pokémon carries its own moves (name + damage); hit text is generated.
 const MOVES_CHAR = [
-  { name:'Flamethrower 🔥', dmg:30 },
-  { name:'Dragon Claw 🐉',  dmg:28 },
-  { name:'Mega Punch 👊',   dmg:33 },
+  { name:'Vlammenwerper 🔥', dmg:30 },
+  { name:'Drakenklauw 🐉',   dmg:28 },
+  { name:'Megastoot 👊',     dmg:33 },
 ];
 const MOVES_LUC = [
-  { name:'Aura Sphere 🔵',  dmg:30 },
-  { name:'Close Combat 🥊', dmg:33 },
-  { name:'Flash Cannon ✨', dmg:27 },
+  { name:'Aurabol 🔵',       dmg:30 },
+  { name:'Man-tegen-man 🥊', dmg:33 },
+  { name:'Lichtkanon ✨',    dmg:27 },
 ];
 function makeCharizard(){ return { key:'charizard', name:'Charizard', hp:120, max:120, moves:MOVES_CHAR }; }
 function makeLucario(){   return { key:'lucario',   name:'Lucario',   hp:100, max:100, moves:MOVES_LUC  }; }
 function activeMon(){ return battle.team[battle.active]; }
-function hitText(m){ return `${activeMon().name} used ${m.name}! It's super effective!`; }
+function hitText(m){ return `${activeMon().name} gebruikt ${m.name}! Het is super effectief!`; }
 
 function setEnemyName(n){ document.getElementById('enemyName').textContent = n; }
 function updateBars(){
@@ -546,12 +579,12 @@ function startLucario(){
   setEnemyName('Lucario');
   battlebars.style.display = 'block';
   updateBars();
-  setHud(`A wild LUCARIO appeared! It's one of the coolest Pokémon around. 😎 Professor Oak's advice: weaken it to about HALF health, THEN throw a Poké Ball. Choose a move:`, lucarioChoices());
+  setHud(`Een wilde LUCARIO verschijnt! Een van de coolste Pokémon die er zijn. 😎 Het advies van Professor Oak: verzwak hem tot ongeveer de HELFT van zijn leven, en gooi DAN een Poké Ball. Kies een aanval:`, lucarioChoices());
 }
 function lucarioChoices(){
   const canCatch = battle.enemy.hp <= battle.enemy.max * 0.5;
   const list = activeMon().moves.map(m => ({ label:m.name, onClick:()=>doLucarioMove(m) }));
-  list.push({ label:'⚪ Throw Poké Ball', cls:'red', disabled:!canCatch, onClick: throwBallLucario });
+  list.push({ label:'⚪ Gooi Poké Ball', cls:'red', disabled:!canCatch, onClick: throwBallLucario });
   return list;
 }
 function doLucarioMove(m){
@@ -562,31 +595,31 @@ function doLucarioMove(m){
     const pm = activeMon();
     pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - (5 + Math.floor(Math.random()*5)));
     updateBars();
-    setHud('Lucario fights back with Aura Sphere!', []);
+    setHud('Lucario vecht terug met Aurabol!', []);
   }, 1000);
   setTimeout(()=>{ battle.busy = false; promptLucario(); }, 2100);
 }
 function promptLucario(){
   if (battle.enemy.hp <= battle.enemy.max * 0.5)
-    setHud(`Now's your chance, ${playerName}! Lucario is weak enough — throw the Poké Ball! ⚪`, lucarioChoices());
+    setHud(`Dit is je kans, ${playerName}! Lucario is zwak genoeg — gooi de Poké Ball! ⚪`, lucarioChoices());
   else
-    setHud(`Keep attacking to weaken Lucario to about half health. Choose a move:`, lucarioChoices());
+    setHud(`Blijf aanvallen om Lucario te verzwakken tot ongeveer de helft. Kies een aanval:`, lucarioChoices());
 }
 function throwBallLucario(){
   if (battle.enemy.hp > battle.enemy.max * 0.5){
-    setHud('Not yet! Lucario is still too strong and bursts out of the ball. Weaken it a little more first!', lucarioChoices());
+    setHud('Nog niet! Lucario is nog te sterk en breekt uit de bal. Verzwak hem eerst nog wat!', lucarioChoices());
     return;
   }
   battle.busy = true;
-  setHud('You throw the Poké Ball...', []);
+  setHud('Je gooit de Poké Ball...', []);
   ballAnim = { active:true, t:0 };
-  setTimeout(()=> setHud('The ball shakes... *click* 1...', []), 900);
-  setTimeout(()=> setHud('It shakes again... 2...', []), 1700);
+  setTimeout(()=> setHud('De bal wiebelt... *klik* 1...', []), 900);
+  setTimeout(()=> setHud('Hij wiebelt weer... 2...', []), 1700);
   setTimeout(()=> setHud('...3...', []), 2400);
   setTimeout(()=>{
     ballAnim.active = false; caughtLucario = true;
-    setHud(`Gotcha! 🎉 Lucario was caught! Amazing work, ${playerName}! Head right — a Trainer is waiting to challenge you!`, [
-      { label:'Continue →', cls:'blue', onClick:()=>{
+    setHud(`Hebbes! 🎉 Lucario is gevangen! Goed gedaan, ${playerName}! Ga naar rechts — een Trainer wacht om je uit te dagen!`, [
+      { label:'Verder →', cls:'blue', onClick:()=>{
         battlebars.style.display='none'; hideHud(); STATE='OVERWORLD';
         player.x = lucarioGrass.x + lucarioGrass.w + 30; player.y = 280; player.dir='right';
       }}
@@ -598,7 +631,7 @@ function throwBallLucario(){
 //  RIVAL TRAINER — several Pokémon, ending with Mewtwo
 //  (challenging, but you can never lose)
 // ============================================================
-const TRAINER_NAME = 'Rival Shade';
+const TRAINER_NAME = 'Rivaal Shade';
 const TRAINER_TEAM = [
   { key:'gyarados', name:'Gyarados', max:90 },
   { key:'gengar',   name:'Gengar',   max:95 },
@@ -617,13 +650,13 @@ function sendTrainerMon(i, first){
   battle.enemy = { key:mon.key, name:mon.name, hp:mon.max, max:mon.max };
   setEnemyName(mon.name); updateBars();
   const lead = first
-    ? `${TRAINER_NAME} blocks your path! "So you want to be the best, ${playerName}? Prove it!" ${TRAINER_NAME} sent out ${mon.name}!`
-    : `${TRAINER_NAME} sent out ${mon.name}!`;
-  setHud(lead + ' Choose an action:', trainerChoices());
+    ? `${TRAINER_NAME} verspert je pad! "Dus jij wilt de beste worden, ${playerName}? Bewijs het maar!" ${TRAINER_NAME} stuurt ${mon.name} eropuit!`
+    : `${TRAINER_NAME} stuurt ${mon.name} eropuit!`;
+  setHud(lead + ' Kies een actie:', trainerChoices());
 }
 function trainerChoices(){
   const list = activeMon().moves.map(m => ({ label:m.name, onClick:()=>doTrainerMove(m) }));
-  if (battle.team.length > 1) list.push({ label:'🔄 Switch Pokémon', cls:'blue', onClick: switchMenu });
+  if (battle.team.length > 1) list.push({ label:'🔄 Wissel Pokémon', cls:'blue', onClick: switchMenu });
   return list;
 }
 function switchMenu(){
@@ -631,9 +664,9 @@ function switchMenu(){
   const choices = battle.team
     .map((p, idx) => ({ p, idx }))
     .filter(o => o.idx !== battle.active)
-    .map(o => ({ label:`Send out ${o.p.name} (${Math.round(o.p.hp)}/${o.p.max})`, cls:'blue', onClick:()=>doSwitch(o.idx) }));
-  choices.push({ label:'↩ Back', onClick:()=> setHud('Choose an action:', trainerChoices()) });
-  setHud('Which Pokémon will you send out?', choices);
+    .map(o => ({ label:`Stuur ${o.p.name} eropuit (${Math.round(o.p.hp)}/${o.p.max})`, cls:'blue', onClick:()=>doSwitch(o.idx) }));
+  choices.push({ label:'↩ Terug', onClick:()=> setHud('Kies een actie:', trainerChoices()) });
+  setHud('Welke Pokémon stuur je eropuit?', choices);
 }
 function doSwitch(idx){
   if (battle.busy) return; battle.busy = true;
@@ -641,10 +674,10 @@ function doSwitch(idx){
   battle.active = idx;
   const pm = activeMon();
   updateBars();
-  setHud(`Come back, ${outgoing}! Go, ${pm.name}! 💪`, []);
+  setHud(`Kom terug, ${outgoing}! Ga, ${pm.name}! 💪`, []);
   // Switching uses your turn — the opponent gets to attack (but you still can't lose).
   setTimeout(()=> enemyAttack(battle.enemy.key === 'mewtwo'), 950);
-  setTimeout(()=>{ battle.busy = false; setHud('Choose an action:', trainerChoices()); }, 2100);
+  setTimeout(()=>{ battle.busy = false; setHud('Kies een actie:', trainerChoices()); }, 2100);
 }
 function doTrainerMove(m){
   if (battle.busy) return; battle.busy = true;
@@ -655,7 +688,7 @@ function doTrainerMove(m){
 
   if (battle.enemy.hp <= 0){
     battle.faint = { t:0 };
-    setTimeout(()=> setHud(`${battle.enemy.name} fainted!`, []), 400);
+    setTimeout(()=> setHud(`${battle.enemy.name} is verslagen!`, []), 400);
     setTimeout(()=>{
       if (battle.ti < TRAINER_TEAM.length - 1){ battle.busy = false; sendTrainerMon(battle.ti + 1, false); }
       else winGame();
@@ -663,7 +696,7 @@ function doTrainerMove(m){
     return;
   }
   setTimeout(()=> enemyAttack(isMewtwo), 1050);
-  setTimeout(()=>{ battle.busy = false; setHud('Choose an action:', trainerChoices()); }, 2250);
+  setTimeout(()=>{ battle.busy = false; setHud('Kies een actie:', trainerChoices()); }, 2250);
 }
 function enemyAttack(isMewtwo){
   const pm = activeMon();
@@ -671,14 +704,14 @@ function enemyAttack(isMewtwo){
     // MERCY RULE — once your active Pokémon is below 35% HP it can no longer be hurt.
     if (isMewtwo){
       battle.dmgMult = Math.min(2.2, battle.dmgMult + 0.6);
-      setHud(`Mewtwo's nerve breaks! It uses GUARD DOWN — its own Defense fell! Your attacks will hit even harder now! 💪`, []);
+      setHud(`Mewtwo verliest zijn moed! Het gebruikt DEKKING OMLAAG — zijn eigen Verdediging daalt! Jouw aanvallen doen nu nóg meer pijn! 💪`, []);
     } else {
-      setHud(`${battle.enemy.name}'s attack fizzles against your fired-up ${pm.name}!`, []);
+      setHud(`De aanval van ${battle.enemy.name} ketst af op jouw strijdlustige ${pm.name}!`, []);
     }
   } else {
     const dmg = isMewtwo ? (12 + Math.floor(Math.random()*9)) : (8 + Math.floor(Math.random()*7));
     pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - dmg);
-    setHud(`${battle.enemy.name} strikes back with a powerful attack!`, []);
+    setHud(`${battle.enemy.name} slaat terug met een krachtige aanval!`, []);
   }
   updateBars();
 }
@@ -688,9 +721,9 @@ function enemyAttack(isMewtwo){
 // ============================================================
 function winGame(){
   battlebars.style.display = 'none'; hideHud(); STATE = 'WIN';
-  document.getElementById('winTitle').textContent = `Congratulations, ${playerName}! 🎉`;
+  document.getElementById('winTitle').textContent = `Gefeliciteerd, ${playerName}! 🎉`;
   document.getElementById('winText').textContent =
-    `You defeated ${TRAINER_NAME} and even the legendary Mewtwo! You are a true Pokémon Master, ${playerName}.`;
+    `Je hebt ${TRAINER_NAME} én de legendarische Mewtwo verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
   spawnConfetti(); showScreen('win');
 }
 document.getElementById('toPoemBtn').onclick = () => {

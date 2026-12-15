@@ -1,34 +1,34 @@
-POKÉMON ADVENTURE — a little Christmas game 🎄
+POKÉMON AVONTUUR — een klein kerstspelletje 🎄
 ================================================
 
-HOW TO PLAY
------------
-1. Double-click "index.html". It opens in your web browser. That's it — no install, works offline.
-2. Type your name, press Start.
-3. Walk with the Arrow keys (or W A S D). On a phone/tablet, use the on-screen arrow pad.
-4. Talk to Professor Oak — he gives you Mega Charizard X. 🔥
-5. Step into the tall grass → a wild Lucario appears. Attack to weaken it to about
-   HALF health, THEN "Throw Poké Ball" to catch it (the game guides you).
-6. Walk right → Rival Shade challenges you with Gyarados, Gengar and Mewtwo.
-   Pick any move — you always win!
-7. Enjoy the Congratulations screen and then your poem.
-
-ADDING YOUR POEM
+HOE SPEEL JE HET
 ----------------
-Open "index.html" in Notepad (right-click → Open with → Notepad).
-Near the very top of the <script> section you'll see:
+1. Dubbelklik op "index.html". Het opent in je webbrowser. Meer niet — niets installeren, werkt offline.
+2. Typ je naam en druk op Start.
+3. Loop met de pijltjestoetsen (of W A S D). Op een telefoon/tablet gebruik je het pijltjespaneel op het scherm.
+4. Praat met Professor Oak — hij geeft je Mega Charizard X. 🔥
+5. Loop het hoge gras in → er verschijnt een wilde Lucario. Val aan om hem te verzwakken tot
+   ongeveer de HELFT van zijn leven, en gooi DAN "Gooi Poké Ball" om hem te vangen (het spel helpt je).
+6. Loop naar rechts → Rivaal Shade daagt je uit met Gyarados, Gengar en Mewtwo.
+   Kies welke aanval dan ook — je wint altijd!
+7. Geniet van het Gefeliciteerd-scherm en daarna je gedicht.
+
+JE GEDICHT TOEVOEGEN
+--------------------
+Open "index.html" in Kladblok (rechtsklik → Openen met → Kladblok).
+Helemaal bovenaan het <script>-gedeelte zie je:
 
     const POEM =
-    `*** PASTE YOUR POEM HERE ***
+    `*** PLAK HIER JE GEDICHT ***
 
-    (Merry Christmas! 🎄)`;
+    (Vrolijk Kerstfeest! 🎄)`;
 
-Replace the text BETWEEN the back-tick characters ( ` ) with your poem.
-Keep the back-ticks. Save the file. Done — reload the game to see it.
+Vervang de tekst TUSSEN de back-ticks ( ` ) door je eigen gedicht.
+Laat de back-ticks staan. Sla het bestand op. Klaar — herlaad het spel om het te zien.
 
-FILES
------
-index.html  ............ the whole game
-assets/     ............ the Pokémon pictures (Mega Charizard X & Mewtwo)
+BESTANDEN
+---------
+index.html  ............ het hele spel
+assets/     ............ de Pokémon-plaatjes (Charizard, Lucario, Gyarados, Gengar, Mewtwo)
 
-Everything runs offline. Keep index.html and the assets folder together.
+Alles werkt offline. Houd index.html en de map assets bij elkaar.
