@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokémon Adventure</title>
+<style>
+  :root {
+    --panel: #f8f8f8; --ink: #222;
+    --accent: #ffcb05; --accent2: #2a75bb; --red: #e3350d;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #10131a;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    color: var(--ink); overflow: hidden;
+  }
+  #stage { position: relative; width: 100vw; height: 100vh; display:flex; align-items:center; justify-content:center; }
+  #game {
+    position: relative;
+    width: min(100vw, 177.7vh); height: min(56.25vw, 100vh);
+    max-width: 960px; max-height: 540px;
+    background: #000; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .screen {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; color: #fff;
+  }
+  .screen.active { display: flex; }
+
+  #titleScreen { background: radial-gradient(circle at 50% 30%, #2a75bb 0%, #173a5e 60%, #0d2237 100%); }
+  #titleScreen h1 {
+    font-size: clamp(28px, 6vw, 56px); margin: 0 0 6px; color: var(--accent);
+    text-shadow: 3px 3px 0 var(--accent2), 5px 5px 0 rgba(0,0,0,0.4); letter-spacing: 1px;
+  }
+  #titleScreen p.sub { margin: 0 0 28px; font-size: clamp(13px,2.2vw,18px); opacity: .9; }
+  .namebox { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  input[type=text] {
+    font-size: 20px; padding: 12px 16px; border-radius: 10px;
+    border: 3px solid var(--accent); outline: none; width: 240px; text-align: center;
+  }
+
+  button.big {
+    font-size: 20px; font-weight: bold; padding: 12px 26px; margin: 6px;
+    border: none; border-radius: 12px; background: var(--accent); color: #333;
+    cursor: pointer; box-shadow: 0 4px 0 #c9a200; transition: transform .05s ease;
+  }
+  button.big:hover { filter: brightness(1.05); }
+  button.big:active { transform: translateY(3px); box-shadow: 0 1px 0 #c9a200; }
+  button.big:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  button.blue { background: var(--accent2); color: #fff; box-shadow: 0 4px 0 #1b4f7d; }
+  button.red  { background: var(--red);    color: #fff; box-shadow: 0 4px 0 #a02208; }
+
+  .hud { position: absolute; left: 0; right: 0; bottom: 0; display: none; padding: 14px; gap: 12px; }
+  .hud.active { display: flex; flex-direction: column; }
+  .textbox {
+    background: var(--panel); border: 4px solid #30557a; border-radius: 12px;
+    padding: 14px 18px; font-size: clamp(14px, 2.4vw, 20px); color: var(--ink);
+    min-height: 56px; box-shadow: 0 4px 16px rgba(0,0,0,.4);
+  }
+  .choices { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+  .battlebars { position:absolute; inset:0; pointer-events:none; }
+  .hpcard {
+    position: absolute; background: rgba(248,248,248,.95);
+    border: 3px solid #30557a; border-radius: 10px; padding: 8px 12px; min-width: 190px;
+    font-size: 14px; color: var(--ink); box-shadow: 0 3px 10px rgba(0,0,0,.4);
+  }
+  #enemyCard { top: 18px; left: 18px; }
+  #playerCard { bottom: 150px; right: 18px; }
+  .hpname { font-weight: bold; display:flex; justify-content:space-between; }
+  .hpbar { height: 12px; border-radius: 6px; background:#ccc; margin-top:6px; overflow:hidden; }
+  .hpfill { height: 100%; width: 100%; background: linear-gradient(90deg,#4caf50,#8bc34a); transition: width .4s ease; }
+
+  #winScreen { background: radial-gradient(circle at 50% 40%, #3a2a5e 0%, #1c1430 70%, #0d0820 100%); }
+  #winScreen h1 { color: var(--accent); font-size: clamp(26px,5vw,48px); text-shadow: 3px 3px 0 var(--red); }
+  #poemScreen { background: radial-gradient(circle at 50% 40%, #0e3b2e 0%, #0a241c 70%, #061611 100%); }
+  #poemScreen .poem {
+    white-space: pre-wrap; background: rgba(255,255,255,.06);
+    border: 2px solid var(--accent); border-radius: 14px; padding: 22px 26px;
+    font-size: clamp(16px, 3vw, 24px); line-height: 1.6; max-width: 80%; color: #fff;
+  }
+  .confetti { position:absolute; top:-20px; font-size:22px; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(120vh) rotate(360deg); } }
+
+  .hint { font-size: 13px; opacity:.85; margin-top:10px; }
+  .shake { animation: shake .35s; }
+  @keyframes shake {
+    0%,100%{transform:translate(0,0);} 20%{transform:translate(-8px,4px);}
+    40%{transform:translate(8px,-4px);} 60%{transform:translate(-6px,-4px);} 80%{transform:translate(6px,4px);}
+  }
+
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:50; }
+  #flash.go { animation: flashIn 0.7s ease-out; }
+  @keyframes flashIn {
+    0%{opacity:0;} 10%{opacity:1;} 30%{opacity:0;} 45%{opacity:1;} 60%{opacity:0;}
+    75%{opacity:1;} 100%{opacity:0;}
+  }
+
+  #dpad {
+    position:absolute; left:14px; bottom:14px; display:none;
+    grid-template-columns:repeat(3,54px); grid-template-rows:repeat(3,54px);
+    gap:6px; z-index:40; touch-action:none; user-select:none;
+  }
+  #dpad.active { display:grid; }
+  #dpad button {
+    border:none; border-radius:12px; font-size:24px; font-weight:bold;
+    background:rgba(42,117,187,.85); color:#fff; cursor:pointer; box-shadow:0 3px 0 #1b4f7d;
+  }
+  #dpad button:active { transform:translateY(2px); box-shadow:0 1px 0 #1b4f7d; }
+  .dp-up{grid-column:2;grid-row:1;} .dp-left{grid-column:1;grid-row:2;}
+  .dp-right{grid-column:3;grid-row:2;} .dp-down{grid-column:2;grid-row:3;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="game">
+    <canvas id="cv" width="960" height="540"></canvas>
+    <div id="flash"></div>
+
+    <div id="dpad">
+      <button class="dp-up"    data-key="arrowup">▲</button>
+      <button class="dp-left"  data-key="arrowleft">◀</button>
+      <button class="dp-right" data-key="arrowright">▶</button>
+      <button class="dp-down"  data-key="arrowdown">▼</button>
+    </div>
+
+    <!-- Title -->
+    <div id="titleScreen" class="screen active">
+      <h1>POKÉMON ADVENTURE</h1>
+      <p class="sub">A special quest made just for you ✨</p>
+      <div class="namebox">
+        <input id="nameInput" type="text" maxlength="14" placeholder="Type your name" autocomplete="off">
+        <button class="big" id="startBtn">Start!</button>
+      </div>
+      <p class="hint">Tip: use the Arrow keys or W A S D to walk.</p>
+    </div>
+
+    <!-- Dialogue / battle HUD -->
+    <div id="hud" class="hud">
+      <div id="hudText" class="textbox"></div>
+      <div id="hudChoices" class="choices"></div>
+    </div>
+
+    <!-- Battle HP cards -->
+    <div id="battlebars" class="battlebars" style="display:none">
+      <div id="enemyCard" class="hpcard">
+        <div class="hpname"><span id="enemyName">?</span><span id="enemyHpTxt">0/0</span></div>
+        <div class="hpbar"><div id="enemyHp" class="hpfill"></div></div>
+      </div>
+      <div id="playerCard" class="hpcard">
+        <div class="hpname"><span id="playerHpName">You</span><span id="playerHpTxt">100/100</span></div>
+        <div class="hpbar"><div id="playerHp" class="hpfill"></div></div>
+      </div>
+    </div>
+
+    <!-- Win -->
+    <div id="winScreen" class="screen">
+      <h1 id="winTitle">Congratulations!</h1>
+      <p id="winText" style="font-size:clamp(16px,3vw,22px); max-width:70%"></p>
+      <button class="big" id="toPoemBtn">Read your poem 💌</button>
+    </div>
+
+    <!-- Poem -->
+    <div id="poemScreen" class="screen">
+      <h1 style="color:var(--accent); margin-top:0;">A poem for you 💌</h1>
+      <div class="poem" id="poemBox"></div>
+      <button class="big blue" id="replayBtn" style="margin-top:20px;">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   ✏️  PASTE YOUR POEM HERE  (everything between the back-ticks)
+   ============================================================ */
+const POEM =
+`*** PASTE YOUR POEM HERE ***
+
+(Merry Christmas! 🎄)`;
+/* ============================================================ */
+
+
+// ---------- Setup ----------
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const game = document.getElementById('game');
+
+const screens = {
+  title: document.getElementById('titleScreen'),
+  win:   document.getElementById('winScreen'),
+  poem:  document.getElementById('poemScreen'),
+};
+const hud = document.getElementById('hud');
+const hudText = document.getElementById('hudText');
+const hudChoices = document.getElementById('hudChoices');
+const battlebars = document.getElementById('battlebars');
+const flashEl = document.getElementById('flash');
+
+function flash(){ flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); }
+function shake(){ game.classList.add('shake'); setTimeout(()=>game.classList.remove('shake'), 350); }
+
+// Load bundled sprites
+const sprites = {};
+function loadSprite(key, src){
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => { sprites[key] = img; res(); };
+    img.onerror = () => { sprites[key] = null; res(); };
+    img.src = src;
+  });
+}
+Promise.all([
+  loadSprite('charizard', 'assets/mega-charizard-x.png'),
+  loadSprite('lucario',   'assets/lucario.png'),
+  loadSprite('mewtwo',    'assets/mewtwo.png'),
+  loadSprite('gyarados',  'assets/gyarados.png'),
+  loadSprite('gengar',    'assets/gengar.png'),
+]);
+
+// ---------- Game state ----------
+let STATE = 'TITLE';
+let playerName = 'Trainer';
+
+// progression flags
+let oakDone = false, gotCharizard = false, caughtLucario = false, trainerDone = false;
+
+const TILE = 48;
+const player = { x: 90, y: 275, w: 40, h: 46, dir: 'right', step: 0 };
+
+// overworld zones
+const oakZone     = { x: 150, y: 210, w: 120, h: 130 };
+const lucarioGrass= { x: 430, y: 200, w: 150, h: 150, used:false };
+const trainerZone = { x: 770, y: 210, w: 120, h: 130 };
+
+const keys = {};
+document.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  keys[e.key.toLowerCase()] = true;
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const dpad = document.getElementById('dpad');
+dpad.querySelectorAll('button').forEach(btn => {
+  const k = btn.dataset.key;
+  const press = e => { e.preventDefault(); keys[k] = true; };
+  const release = e => { e.preventDefault(); keys[k] = false; };
+  btn.addEventListener('touchstart', press,   { passive:false });
+  btn.addEventListener('touchend',   release, { passive:false });
+  btn.addEventListener('touchcancel',release, { passive:false });
+  btn.addEventListener('mousedown',  press);
+  btn.addEventListener('mouseup',    release);
+  btn.addEventListener('mouseleave', release);
+});
+
+function showScreen(name){
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  if (screens[name]) screens[name].classList.add('active');
+}
+function setHud(text, choices){
+  hudText.textContent = text;
+  hudChoices.innerHTML = '';
+  (choices || []).forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'big ' + (c.cls || '');
+    b.textContent = c.label;
+    if (c.disabled) b.disabled = true;
+    b.onclick = c.onClick;
+    hudChoices.appendChild(b);
+  });
+  hud.classList.add('active');
+}
+function hideHud(){ hud.classList.remove('active'); }
+
+// ---------- Title ----------
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
+function startGame(){
+  const v = document.getElementById('nameInput').value.trim();
+  playerName = v || 'Trainer';
+  document.getElementById('playerHpName').textContent = playerName;
+  showScreen(null);
+  STATE = 'OVERWORLD';
+}
+
+// ============================================================
+//  OVERWORLD
+// ============================================================
+function updateOverworld(){
+  const speed = 3.2;
+  let moving = false;
+  if (keys['arrowleft']||keys['a']) { player.x -= speed; player.dir='left';  moving=true; }
+  if (keys['arrowright']||keys['d']){ player.x += speed; player.dir='right'; moving=true; }
+  if (keys['arrowup']||keys['w'])   { player.y -= speed; player.dir='up';    moving=true; }
+  if (keys['arrowdown']||keys['s']) { player.y += speed; player.dir='down';  moving=true; }
+  if (moving) player.step += 0.2;
+
+  player.x = Math.max(10, Math.min(W - player.w - 10, player.x));
+  player.y = Math.max(10, Math.min(H - player.h - 10, player.y));
+
+  if (!oakDone && overlaps(player, oakZone)) { startOak(); return; }
+  if (gotCharizard && !caughtLucario && !lucarioGrass.used && overlaps(player, lucarioGrass)) {
+    lucarioGrass.used = true; startLucario(); return;
+  }
+  if (caughtLucario && !trainerDone && overlaps(player, trainerZone)) { trainerDone = true; startTrainer(); return; }
+}
+function overlaps(a, b){
+  const cx = a.x + a.w/2, cy = a.y + a.h/2;
+  return cx > b.x && cx < b.x+b.w && cy > b.y && cy < b.y+b.h;
+}
+
+function drawOverworld(){
+  ctx.fillStyle = '#7cc96b'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = 'rgba(0,0,0,0.04)';
+  for (let y=0; y<H; y+=TILE) for (let x=0; x<W; x+=TILE) if (((x/TILE)+(y/TILE))%2===0) ctx.fillRect(x,y,TILE,TILE);
+
+  ctx.fillStyle = '#d9b77c'; ctx.fillRect(0, 250, W, 70);          // path
+
+  if (gotCharizard && !caughtLucario) drawGrassPatch(lucarioGrass, '#3f8f3a');
+  else if (!caughtLucario) drawGrassPatch(lucarioGrass, '#5aa054');
+
+  drawTrees();
+
+  // NPCs
+  if (!oakDone || true) drawOakFigure(oakZone.x+oakZone.w/2, oakZone.y+70, 1);
+  if (caughtLucario && !trainerDone) drawTrainerFigure(trainerZone.x+trainerZone.w/2, trainerZone.y+70, 1);
+
+  // signpost guidance
+  ctx.fillStyle = '#5b3b1a'; ctx.font = 'bold 15px Trebuchet MS'; ctx.textAlign = 'center';
+  if (!oakDone) ctx.fillText('↑ Talk to Professor Oak!', oakZone.x+oakZone.w/2, oakZone.y-6);
+  else if (!caughtLucario) ctx.fillText('↑ Wild grass — catch a Pokémon!', lucarioGrass.x+lucarioGrass.w/2, lucarioGrass.y-10);
+  else if (!trainerDone) ctx.fillText('↑ A Trainer wants to battle!', trainerZone.x+trainerZone.w/2, trainerZone.y-6);
+
+  drawPlayer();
+
+  // party badge
+  const party = [];
+  if (gotCharizard) party.push('🔥 Charizard');
+  if (caughtLucario) party.push('🥋 Lucario');
+  if (party.length){
+    ctx.textAlign='left'; ctx.font='14px Trebuchet MS';
+    ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(10,10, 250, 20+party.length*18);
+    ctx.fillStyle='#fff';
+    party.forEach((p,i)=> ctx.fillText(p, 18, 28+i*18));
+  }
+}
+
+function drawGrassPatch(g, color){
+  ctx.fillStyle = color; ctx.fillRect(g.x, g.y, g.w, g.h);
+  ctx.strokeStyle = '#2f6e2b'; ctx.lineWidth = 2;
+  for (let i=0; i<g.w; i+=12) for (let j=g.h-6; j>10; j-=14){
+    ctx.beginPath(); ctx.moveTo(g.x+i, g.y+j); ctx.lineTo(g.x+i+3, g.y+j-12); ctx.lineTo(g.x+i+6, g.y+j); ctx.stroke();
+  }
+}
+function drawTrees(){
+  const spots = [[20,20],[20,100],[20,420],[900,20],[900,120],[900,420],[600,20],[340,20]];
+  spots.forEach(([x,y]) => {
+    ctx.fillStyle = '#5b3b1a'; ctx.fillRect(x+16, y+30, 10, 18);
+    ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(x+21, y+22, 22, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#388e3c';
+    ctx.beginPath(); ctx.arc(x+10, y+26, 14, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+32, y+26, 14, 0, Math.PI*2); ctx.fill();
+  });
+}
+
+// ---------- Character drawing ----------
+function drawPlayer(){
+  const {x,y} = player;
+  const bob = Math.sin(player.step) * 2;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+20, y+46, 18, 6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#2a3b6b'; ctx.fillRect(x+10, y+30+bob, 8, 14); ctx.fillRect(x+22, y+30+bob, 8, 14);
+  ctx.fillStyle = '#e3350d'; ctx.fillRect(x+6, y+16+bob, 28, 18);
+  ctx.fillStyle = '#f5c89b'; ctx.beginPath(); ctx.arc(x+20, y+10+bob, 11, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e3350d'; ctx.beginPath(); ctx.arc(x+20, y+6+bob, 11, Math.PI, 0); ctx.fill(); ctx.fillRect(x+9, y+6+bob, 22, 3);
+  ctx.fillStyle = '#b71c0c';
+  if (player.dir === 'left')  ctx.fillRect(x+2, y+5+bob, 10, 4);
+  else if (player.dir === 'right') ctx.fillRect(x+28, y+5+bob, 10, 4);
+  else ctx.fillRect(x+14, y+2+bob, 12, 4);
+}
+// Professor Oak: white lab coat, grey hair
+function drawOakFigure(cx, cy, s){
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s,s);
+  ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 26, 20, 6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#3a3a3a'; ctx.fillRect(-10, 8, 8, 18); ctx.fillRect(2, 8, 8, 18);   // legs
+  ctx.fillStyle='#f4f4f4'; ctx.fillRect(-16, -12, 32, 34);                           // lab coat
+  ctx.fillStyle='#2a75bb'; ctx.fillRect(-5, -12, 10, 20);                            // shirt
+  ctx.fillStyle='#f5c89b'; ctx.beginPath(); ctx.arc(0, -22, 12, 0, Math.PI*2); ctx.fill(); // head
+  ctx.fillStyle='#dcdcdc'; ctx.beginPath(); ctx.arc(0, -28, 12, Math.PI, 0); ctx.fill();   // grey hair
+  ctx.fillRect(-12, -28, 24, 4);
+  ctx.restore();
+}
+// Rival trainer: spiky dark hair, purple outfit
+function drawTrainerFigure(cx, cy, s){
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s,s);
+  ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 26, 20, 6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#222'; ctx.fillRect(-10, 8, 8, 18); ctx.fillRect(2, 8, 8, 18);
+  ctx.fillStyle='#6a3fb0'; ctx.fillRect(-14, -12, 28, 34);                           // jacket
+  ctx.fillStyle='#f5c89b'; ctx.beginPath(); ctx.arc(0, -22, 12, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#2b2b2b';                                                           // spiky hair
+  for (let i=-2;i<=2;i++){ ctx.beginPath(); ctx.moveTo(i*7-3, -26); ctx.lineTo(i*7, -42); ctx.lineTo(i*7+3, -26); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(0, -26, 12, Math.PI, 0); ctx.fill();
+  ctx.restore();
+}
+
+// ============================================================
+//  PROFESSOR OAK — gives you Charizard
+// ============================================================
+let oakGiftShown = false, oakT = 0;
+function startOak(){
+  flash(); STATE = 'OAK'; oakGiftShown = false; oakT = 0;
+  const steps = [
+    `Hello there, ${playerName}! I'm Professor Oak.`,
+    `Every great adventure begins with a partner Pokémon by your side.`,
+    `Take this one — it's truly extraordinary... You received MEGA CHARIZARD X! 🔥`,
+    `Now head into the tall grass ahead. Weaken a wild Pokémon, then throw a Poké Ball to catch it!`,
+  ];
+  let i = 0;
+  function show(){
+    if (i === 2) oakGiftShown = true;
+    const last = i === steps.length - 1;
+    setHud(steps[i], [{ label: last ? "Let's go! →" : 'Next ▶', cls:'blue', onClick: () => {
+      i++;
+      if (i >= steps.length){
+        gotCharizard = true; oakDone = true; hideHud();
+        STATE = 'OVERWORLD';
+        player.x = oakZone.x + oakZone.w + 24; player.y = 280; player.dir = 'right';
+      } else show();
+    }}]);
+  }
+  show();
+}
+function drawOakScene(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#bfe3ff'); g.addColorStop(1, '#5a8fb0');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#6b8f4e'; ctx.fillRect(0, H-110, W, 110);
+  oakT += 0.04;
+  drawOakFigure(W*0.30, H*0.62, 3.2);
+  if (oakGiftShown){
+    const fl = Math.sin(oakT)*8;
+    drawBigSprite('charizard', W*0.70, H*0.46 + fl, 260, false);
+    ctx.textAlign='center'; ctx.font='bold 20px Trebuchet MS'; ctx.fillStyle='#fff';
+    ctx.fillText('MEGA CHARIZARD X', W*0.70, H*0.20);
+  }
+}
+
+// ============================================================
+//  SHARED BATTLE HELPERS
+// ============================================================
+const SAFE_RATIO  = 0.35;   // below this fraction of HP, foes can't hurt you
+const FLOOR_RATIO = 0.22;   // a single hit can never cross this fraction
+let battle = null;
+let ballAnim = { active:false, t:0 };
+
+// Each Pokémon carries its own moves (name + damage); hit text is generated.
+const MOVES_CHAR = [
+  { name:'Flamethrower 🔥', dmg:30 },
+  { name:'Dragon Claw 🐉',  dmg:28 },
+  { name:'Mega Punch 👊',   dmg:33 },
+];
+const MOVES_LUC = [
+  { name:'Aura Sphere 🔵',  dmg:30 },
+  { name:'Close Combat 🥊', dmg:33 },
+  { name:'Flash Cannon ✨', dmg:27 },
+];
+function makeCharizard(){ return { key:'charizard', name:'Charizard', hp:120, max:120, moves:MOVES_CHAR }; }
+function makeLucario(){   return { key:'lucario',   name:'Lucario',   hp:100, max:100, moves:MOVES_LUC  }; }
+function activeMon(){ return battle.team[battle.active]; }
+function hitText(m){ return `${activeMon().name} used ${m.name}! It's super effective!`; }
+
+function setEnemyName(n){ document.getElementById('enemyName').textContent = n; }
+function updateBars(){
+  const en = battle.enemy, pm = activeMon();
+  const e = Math.max(0, Math.round(en.hp)), p = Math.max(0, Math.round(pm.hp));
+  document.getElementById('enemyHp').style.width = (e/en.max*100)+'%';
+  document.getElementById('playerHp').style.width = (p/pm.max*100)+'%';
+  document.getElementById('enemyHpTxt').textContent = e+'/'+en.max;
+  document.getElementById('playerHpTxt').textContent = p+'/'+pm.max;
+  document.getElementById('playerHpName').textContent = pm.name;
+  document.getElementById('playerHp').style.background =
+    p <= pm.max*SAFE_RATIO ? 'linear-gradient(90deg,#ff9800,#ffc107)' : 'linear-gradient(90deg,#4caf50,#8bc34a)';
+}
+
+function drawBattleScene(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#3a2a5e'); g.addColorStop(1, '#1c1430');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = 'rgba(255,255,255,.08)';
+  ctx.beginPath(); ctx.ellipse(W*0.72, H*0.42, 150, 40, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(W*0.28, H*0.82, 170, 44, 0, 0, Math.PI*2); ctx.fill();
+
+  battle.t += 0.04;
+  const float = Math.sin(battle.t)*8;
+
+  let eY = H*0.38 + float, alpha = 1;
+  if (battle.faint){
+    battle.faint.t = Math.min(1, battle.faint.t + 0.03);
+    eY = H*0.38 + battle.faint.t*220; alpha = 1 - battle.faint.t;
+  }
+  ctx.globalAlpha = alpha;
+  drawBigSprite(battle.enemy.key, W*0.72, eY, 260, false);
+  ctx.globalAlpha = 1;
+
+  if (battle.kind === 'trainer') drawTrainerFigure(W*0.90, H*0.16, 1.4);
+
+  drawBigSprite(activeMon().key, W*0.28, H*0.74, 230, false);
+
+  if (ballAnim.active){
+    ballAnim.t += 0.02;
+    const t = Math.min(1, ballAnim.t);
+    const bx = W*0.28 + (W*0.72 - W*0.28)*t;
+    const by = (H*0.70) - Math.sin(t*Math.PI)*170;
+    drawPokeball(bx, by, 16);
+  }
+}
+
+function drawBigSprite(key, cx, cy, size){
+  const img = sprites[key];
+  if (img){ ctx.drawImage(img, cx - size/2, cy - size/2, size, size); }
+  else { ctx.fillStyle='#888'; ctx.fillRect(cx-size/2, cy-size/2, size, size);
+         ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='20px sans-serif'; ctx.fillText(key, cx, cy); }
+}
+function drawPokeball(x,y,r){
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x,y,r,Math.PI,0); ctx.fillStyle='#e3350d'; ctx.fill();
+  ctx.lineWidth=3; ctx.strokeStyle='#222'; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x,y,r*0.35,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+// ============================================================
+//  WILD LUCARIO — weaken to ~50%, then catch (guided)
+// ============================================================
+function startLucario(){
+  flash(); STATE = 'BATTLE';
+  battle = { kind:'wild', team:[ makeCharizard() ], active:0, busy:false, t:0, faint:null, dmgMult:1,
+             enemy:{ key:'lucario', name:'Lucario', hp:120, max:120 } };
+  setEnemyName('Lucario');
+  battlebars.style.display = 'block';
+  updateBars();
+  setHud(`A wild LUCARIO appeared! It's one of the coolest Pokémon around. 😎 Professor Oak's advice: weaken it to about HALF health, THEN throw a Poké Ball. Choose a move:`, lucarioChoices());
+}
+function lucarioChoices(){
+  const canCatch = battle.enemy.hp <= battle.enemy.max * 0.5;
+  const list = activeMon().moves.map(m => ({ label:m.name, onClick:()=>doLucarioMove(m) }));
+  list.push({ label:'⚪ Throw Poké Ball', cls:'red', disabled:!canCatch, onClick: throwBallLucario });
+  return list;
+}
+function doLucarioMove(m){
+  if (battle.busy) return; battle.busy = true;
+  battle.enemy.hp = Math.max(10, battle.enemy.hp - m.dmg);  // never faints
+  setHud(hitText(m), []); updateBars(); shake();
+  setTimeout(()=>{
+    const pm = activeMon();
+    pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - (5 + Math.floor(Math.random()*5)));
+    updateBars();
+    setHud('Lucario fights back with Aura Sphere!', []);
+  }, 1000);
+  setTimeout(()=>{ battle.busy = false; promptLucario(); }, 2100);
+}
+function promptLucario(){
+  if (battle.enemy.hp <= battle.enemy.max * 0.5)
+    setHud(`Now's your chance, ${playerName}! Lucario is weak enough — throw the Poké Ball! ⚪`, lucarioChoices());
+  else
+    setHud(`Keep attacking to weaken Lucario to about half health. Choose a move:`, lucarioChoices());
+}
+function throwBallLucario(){
+  if (battle.enemy.hp > battle.enemy.max * 0.5){
+    setHud('Not yet! Lucario is still too strong and bursts out of the ball. Weaken it a little more first!', lucarioChoices());
+    return;
+  }
+  battle.busy = true;
+  setHud('You throw the Poké Ball...', []);
+  ballAnim = { active:true, t:0 };
+  setTimeout(()=> setHud('The ball shakes... *click* 1...', []), 900);
+  setTimeout(()=> setHud('It shakes again... 2...', []), 1700);
+  setTimeout(()=> setHud('...3...', []), 2400);
+  setTimeout(()=>{
+    ballAnim.active = false; caughtLucario = true;
+    setHud(`Gotcha! 🎉 Lucario was caught! Amazing work, ${playerName}! Head right — a Trainer is waiting to challenge you!`, [
+      { label:'Continue →', cls:'blue', onClick:()=>{
+        battlebars.style.display='none'; hideHud(); STATE='OVERWORLD';
+        player.x = lucarioGrass.x + lucarioGrass.w + 30; player.y = 280; player.dir='right';
+      }}
+    ]);
+  }, 3100);
+}
+
+// ============================================================
+//  RIVAL TRAINER — several Pokémon, ending with Mewtwo
+//  (challenging, but you can never lose)
+// ============================================================
+const TRAINER_NAME = 'Rival Shade';
+const TRAINER_TEAM = [
+  { key:'gyarados', name:'Gyarados', max:90 },
+  { key:'gengar',   name:'Gengar',   max:95 },
+  { key:'mewtwo',   name:'Mewtwo',   max:150 },
+];
+function startTrainer(){
+  flash(); STATE = 'BATTLE';
+  battle = { kind:'trainer', team:[ makeCharizard(), makeLucario() ], active:0,
+             busy:false, t:0, faint:null, dmgMult:1, ti:0, enemy:null };
+  battlebars.style.display = 'block';
+  sendTrainerMon(0, true);
+}
+function sendTrainerMon(i, first){
+  battle.ti = i; battle.faint = null; battle.dmgMult = 1;
+  const mon = TRAINER_TEAM[i];
+  battle.enemy = { key:mon.key, name:mon.name, hp:mon.max, max:mon.max };
+  setEnemyName(mon.name); updateBars();
+  const lead = first
+    ? `${TRAINER_NAME} blocks your path! "So you want to be the best, ${playerName}? Prove it!" ${TRAINER_NAME} sent out ${mon.name}!`
+    : `${TRAINER_NAME} sent out ${mon.name}!`;
+  setHud(lead + ' Choose an action:', trainerChoices());
+}
+function trainerChoices(){
+  const list = activeMon().moves.map(m => ({ label:m.name, onClick:()=>doTrainerMove(m) }));
+  if (battle.team.length > 1) list.push({ label:'🔄 Switch Pokémon', cls:'blue', onClick: switchMenu });
+  return list;
+}
+function switchMenu(){
+  if (battle.busy) return;
+  const choices = battle.team
+    .map((p, idx) => ({ p, idx }))
+    .filter(o => o.idx !== battle.active)
+    .map(o => ({ label:`Send out ${o.p.name} (${Math.round(o.p.hp)}/${o.p.max})`, cls:'blue', onClick:()=>doSwitch(o.idx) }));
+  choices.push({ label:'↩ Back', onClick:()=> setHud('Choose an action:', trainerChoices()) });
+  setHud('Which Pokémon will you send out?', choices);
+}
+function doSwitch(idx){
+  if (battle.busy) return; battle.busy = true;
+  const outgoing = activeMon().name;
+  battle.active = idx;
+  const pm = activeMon();
+  updateBars();
+  setHud(`Come back, ${outgoing}! Go, ${pm.name}! 💪`, []);
+  // Switching uses your turn — the opponent gets to attack (but you still can't lose).
+  setTimeout(()=> enemyAttack(battle.enemy.key === 'mewtwo'), 950);
+  setTimeout(()=>{ battle.busy = false; setHud('Choose an action:', trainerChoices()); }, 2100);
+}
+function doTrainerMove(m){
+  if (battle.busy) return; battle.busy = true;
+  const isMewtwo = battle.enemy.key === 'mewtwo';
+  const dealt = Math.round(m.dmg * battle.dmgMult);
+  battle.enemy.hp = Math.max(0, battle.enemy.hp - dealt);
+  setHud(hitText(m), []); updateBars(); shake();
+
+  if (battle.enemy.hp <= 0){
+    battle.faint = { t:0 };
+    setTimeout(()=> setHud(`${battle.enemy.name} fainted!`, []), 400);
+    setTimeout(()=>{
+      if (battle.ti < TRAINER_TEAM.length - 1){ battle.busy = false; sendTrainerMon(battle.ti + 1, false); }
+      else winGame();
+    }, 1800);
+    return;
+  }
+  setTimeout(()=> enemyAttack(isMewtwo), 1050);
+  setTimeout(()=>{ battle.busy = false; setHud('Choose an action:', trainerChoices()); }, 2250);
+}
+function enemyAttack(isMewtwo){
+  const pm = activeMon();
+  if (pm.hp <= pm.max*SAFE_RATIO){
+    // MERCY RULE — once your active Pokémon is below 35% HP it can no longer be hurt.
+    if (isMewtwo){
+      battle.dmgMult = Math.min(2.2, battle.dmgMult + 0.6);
+      setHud(`Mewtwo's nerve breaks! It uses GUARD DOWN — its own Defense fell! Your attacks will hit even harder now! 💪`, []);
+    } else {
+      setHud(`${battle.enemy.name}'s attack fizzles against your fired-up ${pm.name}!`, []);
+    }
+  } else {
+    const dmg = isMewtwo ? (12 + Math.floor(Math.random()*9)) : (8 + Math.floor(Math.random()*7));
+    pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - dmg);
+    setHud(`${battle.enemy.name} strikes back with a powerful attack!`, []);
+  }
+  updateBars();
+}
+
+// ============================================================
+//  WIN -> POEM
+// ============================================================
+function winGame(){
+  battlebars.style.display = 'none'; hideHud(); STATE = 'WIN';
+  document.getElementById('winTitle').textContent = `Congratulations, ${playerName}! 🎉`;
+  document.getElementById('winText').textContent =
+    `You defeated ${TRAINER_NAME} and even the legendary Mewtwo! You are a true Pokémon Master, ${playerName}.`;
+  spawnConfetti(); showScreen('win');
+}
+document.getElementById('toPoemBtn').onclick = () => {
+  document.getElementById('poemBox').textContent = POEM;
+  showScreen('poem'); STATE = 'POEM';
+};
+document.getElementById('replayBtn').onclick = () => location.reload();
+
+function spawnConfetti(){
+  const emojis = ['🎉','⭐','🔥','💛','🎄','✨'];
+  for (let i=0;i<40;i++){
+    const c = document.createElement('div');
+    c.className = 'confetti'; c.textContent = emojis[i%emojis.length];
+    c.style.left = Math.random()*100+'%';
+    c.style.animationDuration = (2+Math.random()*3)+'s';
+    c.style.animationDelay = (Math.random()*2)+'s';
+    screens.win.appendChild(c);
+  }
+}
+
+// ============================================================
+//  MAIN LOOP
+// ============================================================
+function loop(){
+  ctx.clearRect(0,0,W,H);
+  dpad.classList.toggle('active', STATE === 'OVERWORLD');
+  switch(STATE){
+    case 'OVERWORLD': updateOverworld(); drawOverworld(); break;
+    case 'OAK':       drawOakScene(); break;
+    case 'BATTLE':    drawBattleScene(); break;
+    case 'TITLE':     ctx.fillStyle='#0d2237'; ctx.fillRect(0,0,W,H); break;
+    default: break; // WIN / POEM are DOM screens
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
