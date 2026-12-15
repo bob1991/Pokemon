@@ -237,7 +237,9 @@ const battlebars = document.getElementById('battlebars');
 const flashEl = document.getElementById('flash');
 
 function flash(){ flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); }
-function shake(){ game.classList.add('shake'); setTimeout(()=>game.classList.remove('shake'), 350); }
+// Shake only the drawn battle scene (not the text bar / HP bars / buttons).
+let sceneShake = 0;
+function shake(){ sceneShake = 12; }
 
 // Load bundled sprites
 const sprites = {};
@@ -308,8 +310,21 @@ function setHud(text, choices){
     hudChoices.appendChild(b);
   });
   hud.classList.add('active');
+  positionPlayerCard();
 }
 function hideHud(){ hud.classList.remove('active'); }
+
+// Keep the player's HP card just above the message box so long text never
+// overlaps it. We only ever raise it (track the tallest box seen this battle)
+// so the card doesn't bob up and down between messages.
+let maxHudH = 0;
+function positionPlayerCard(){
+  if (battlebars.style.display === 'none') return;
+  const h = hud.classList.contains('active') ? hud.offsetHeight : 0;
+  if (h > maxHudH) maxHudH = h;
+  document.getElementById('playerCard').style.bottom = (maxHudH + 12) + 'px';
+}
+window.addEventListener('resize', positionPlayerCard);
 
 // ---------- Title ----------
 document.getElementById('startBtn').onclick = startGame;
@@ -493,14 +508,14 @@ let ballAnim = { active:false, t:0 };
 
 // Each Pokémon carries its own moves (name + damage); hit text is generated.
 const MOVES_CHAR = [
-  { name:'Vlammenwerper 🔥', dmg:30 },
-  { name:'Drakenklauw 🐉',   dmg:28 },
-  { name:'Megastoot 👊',     dmg:33 },
+  { name:'Flamethrower 🔥', dmg:30 },
+  { name:'Dragon Claw 🐉',  dmg:28 },
+  { name:'Mega Punch 👊',   dmg:33 },
 ];
 const MOVES_LUC = [
-  { name:'Aurabol 🔵',       dmg:30 },
-  { name:'Man-tegen-man 🥊', dmg:33 },
-  { name:'Lichtkanon ✨',    dmg:27 },
+  { name:'Aura Sphere 🔵',  dmg:30 },
+  { name:'Close Combat 🥊', dmg:33 },
+  { name:'Flash Cannon ✨', dmg:27 },
 ];
 function makeCharizard(){ return { key:'charizard', name:'Charizard', hp:120, max:120, moves:MOVES_CHAR }; }
 function makeLucario(){   return { key:'lucario',   name:'Lucario',   hp:100, max:100, moves:MOVES_LUC  }; }
@@ -521,9 +536,16 @@ function updateBars(){
 }
 
 function drawBattleScene(){
+  // Background fills the whole canvas first (not shaken) so no black edges show.
   const g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0, '#3a2a5e'); g.addColorStop(1, '#1c1430');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  // Decaying shake offset applied only to the platforms + Pokémon.
+  let sx = 0, sy = 0;
+  if (sceneShake > 0){ sceneShake--; const m = sceneShake * 0.7; sx = (Math.random()*2-1)*m; sy = (Math.random()*2-1)*m; }
+  ctx.save(); ctx.translate(sx, sy);
+
   ctx.fillStyle = 'rgba(255,255,255,.08)';
   ctx.beginPath(); ctx.ellipse(W*0.72, H*0.42, 150, 40, 0, 0, Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(W*0.28, H*0.82, 170, 44, 0, 0, Math.PI*2); ctx.fill();
@@ -551,6 +573,8 @@ function drawBattleScene(){
     const by = (H*0.70) - Math.sin(t*Math.PI)*170;
     drawPokeball(bx, by, 16);
   }
+
+  ctx.restore();
 }
 
 function drawBigSprite(key, cx, cy, size){
@@ -578,6 +602,7 @@ function startLucario(){
              enemy:{ key:'lucario', name:'Lucario', hp:120, max:120 } };
   setEnemyName('Lucario');
   battlebars.style.display = 'block';
+  maxHudH = 0;
   updateBars();
   setHud(`Een wilde LUCARIO verschijnt! Een van de coolste Pokémon die er zijn. 😎 Het advies van Professor Oak: verzwak hem tot ongeveer de HELFT van zijn leven, en gooi DAN een Poké Ball. Kies een aanval:`, lucarioChoices());
 }
@@ -595,7 +620,7 @@ function doLucarioMove(m){
     const pm = activeMon();
     pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - (5 + Math.floor(Math.random()*5)));
     updateBars();
-    setHud('Lucario vecht terug met Aurabol!', []);
+    setHud('Lucario vecht terug met Aura Sphere!', []);
   }, 1000);
   setTimeout(()=>{ battle.busy = false; promptLucario(); }, 2100);
 }
@@ -642,6 +667,7 @@ function startTrainer(){
   battle = { kind:'trainer', team:[ makeCharizard(), makeLucario() ], active:0,
              busy:false, t:0, faint:null, dmgMult:1, ti:0, enemy:null };
   battlebars.style.display = 'block';
+  maxHudH = 0;
   sendTrainerMon(0, true);
 }
 function sendTrainerMon(i, first){
