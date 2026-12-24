@@ -86,7 +86,8 @@
 
   #winScreen { background: radial-gradient(circle at 50% 40%, #3a2a5e 0%, #1c1430 70%, #0d0820 100%); }
   #winScreen h1 { color: var(--accent); font-size: clamp(26px,5vw,48px); text-shadow: 3px 3px 0 var(--red); }
-  #poemScreen { background: radial-gradient(circle at 50% 40%, #0e3b2e 0%, #0a241c 70%, #061611 100%); }
+  #poemScreen { background: radial-gradient(circle at 50% 40%, #0e3b2e 0%, #0a241c 70%, #061611 100%); overflow-y: auto; justify-content: flex-start; }
+  #poemScreen > * { flex-shrink: 0; }
   #poemScreen .poem {
     white-space: pre-wrap; background: rgba(255,255,255,.06);
     border: 2px solid var(--accent); border-radius: 14px; padding: 22px 26px;
@@ -231,9 +232,44 @@
    ✏️  PLAK HIER JE GEDICHT  (alles tussen de back-ticks)
    ============================================================ */
 const POEM =
-`*** PLAK HIER JE GEDICHT ***
+`Lieve Siem,
 
-(Vrolijk Kerstfeest! 🎄)`;
+De kerstman heeft zijn boek eens opengeslagen,
+En leest daarin over al jouw leuke dagen.
+Op twaalf december werd jij negen jaar,
+En nu staat er weer een kerstcadeautje klaar.
+
+In januari lag er sneeuw bij jou,
+Samen met Hugo trotseerde je de kou.
+Jullie bouwden een iglo, helemaal van ijs,
+Voor zo’n mooi bouwwerk verdien je een prijs!
+
+Toen de sneeuw verdween, kwam de bal weer in zicht,
+En bij een doelpunt straalt jouw hele gezicht.
+Het liefst scoor jij er wel een stuk of tien,
+Dan zal de tegenstander eens wat zien!
+
+Die tien doelpunten tellen gaat bij jou heel rap,
+Rekenen in groep vijf doe je superknap.
+Hoeveel pakjes passen er in de slee?
+Jij rekent ze zo uit en telt de rendieren mee!
+
+Na al die sommen was het tijd voor avontuur,
+Met de familie in de Efteling, plezier uur na uur.
+Met papa ging je in de Baron, best wel knap,
+Zo snel naar beneden, dat was geen grap!
+
+Na al die avonturen kwam je zelfs op tv,
+De kerstman keek natuurlijk even mee.
+En later gleed je op je schaatsen over het ijs,
+Wie weet win je daarmee ooit een prijs!
+
+Na al die leuke dagen, wat een jaar!
+Nu staat er nog een verrassing voor je klaar.
+Scheur het papier er maar snel vanaf,
+Want jij bent benieuwd wat de kerstman je gaf!
+
+Groetjes van de kerstman`;
 /* ============================================================ */
 
 
