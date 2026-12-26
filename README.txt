@@ -14,7 +14,8 @@ HOE SPEEL JE HET
 7. Level 2: vind drie kristallen in de IJsgrot en los de rekensommen op. Bij een fout mag je opnieuw proberen.
 8. Level 3: betreed de Vulkanische Arena en versla Kampioen Nova. Kies effectieve aanvallen en wissel je Pokémon. Je kunt nog steeds niet verliezen!
 9. Level 4: Ricks wondere wereld! Vang eerst Magikarp bij de vijver en daag daarna Trainer Rick uit. Hij heeft Caterpie, Weedle en een geheime, legendarische Pokémon.
-10. Geniet van het Gefeliciteerd-scherm en daarna je gedicht.
+10. Level 5: De trainingsvallei. Trainer Ace heeft een zeer sterke Gengar; het eerste gevecht verlies je. Loop daarna het hoge gras in om wilde Pokémon te verslaan. De Pokémon die een wild gevecht wint, stijgt een level (+14 HP, +5 schade per aanval). Je team geneest na ieder gevecht. Je kunt onbeperkt trainen en Ace opnieuw uitdagen.
+11. Versla Ace en lees je gedicht, of blijf trainen en daag Ace opnieuw uit. Er is geen levelmaximum.
 
 JE GEDICHT TOEVOEGEN
 --------------------

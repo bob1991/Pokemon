@@ -216,12 +216,14 @@
       <h1 id="winTitle">Gefeliciteerd!</h1>
       <p id="winText" style="font-size:clamp(16px,3vw,22px); max-width:70%"></p>
       <button class="big" id="toPoemBtn">Lees je gedicht 💌</button>
+      <button class="big blue" id="continueTrainingBtn">Verder trainen 💪</button>
     </div>
 
     <!-- Poem -->
     <div id="poemScreen" class="screen">
       <h1 style="color:var(--accent); margin-top:0;">Een gedicht voor jou 💌</h1>
       <div class="poem" id="poemBox"></div>
+      <button class="big blue" id="poemTrainingBtn" style="margin-top:20px;">Verder trainen 💪</button>
       <button class="big blue" id="replayBtn" style="margin-top:20px;">Opnieuw spelen</button>
     </div>
   </div>
@@ -337,6 +339,16 @@ let caughtMagikarp = false, rickDone = false;
 const magikarpPond = { x:170, y:190, w:210, h:170 };
 const rickZone = { x:765, y:220, w:130, h:125 };
 
+// Level 5 keeps each party member's strength across encounters.
+let trainingTeam = [], trainingFirstLoss = false, trainingWon = false;
+const aceZone = {x:770,y:210,w:145,h:130};
+const trainingPatches = [
+  {x:215,y:74,w:185,h:145,key:'caterpie',name:'Caterpie',max:50,attack:9},
+  {x:475,y:78,w:185,h:145,key:'weedle',name:'Weedle',max:62,attack:11},
+  {x:445,y:347,w:205,h:150,key:'gyarados',name:'Gyarados',max:86,attack:15},
+];
+const ACE = {key:'gengar',name:'Gengar',max:360,attack:58};
+
 const TILE = 48;
 const player = { x: 90, y: 275, w: 40, h: 46, dir: 'right', step: 0 };
 
@@ -439,6 +451,15 @@ function updateOverworld(){
     if (caughtMagikarp && !rickDone && overlaps(player, rickZone)) { rickDone=true; startTrainer(false,true); }
     return;
   }
+  if (level === 5) {
+    if (overlaps(player, aceZone)) {startTrainingBattle(ACE,true);return;}
+    if (trainingFirstLoss && moving) {
+      for (const patch of trainingPatches) {
+        if (overlaps(player,patch)) {startTrainingBattle(patch,false);return;}
+      }
+    }
+    return;
+  }
   if (!oakDone && overlaps(player, oakZone)) { startOak(); return; }
   if (gotCharizard && !caughtLucario && !lucarioGrass.used && overlaps(player, lucarioGrass)) {
     lucarioGrass.used = true; startLucario(); return;
@@ -475,7 +496,7 @@ function drawOverworld(){
 
   drawPlayer();
 
-  drawLevelBadge('1/4 · Bosroute');
+  drawLevelBadge('1/5 · Bosroute');
   // party badge
   const party = [];
   if (gotCharizard) party.push('🔥 Charizard');
@@ -494,7 +515,7 @@ function drawOverworld(){
 // ============================================================
 function drawLevelBadge(text){
   ctx.textAlign='right'; ctx.font='bold 17px Trebuchet MS';
-  ctx.fillStyle='rgba(0,0,0,.62)'; ctx.fillRect(W-250,10,240,34);
+  ctx.fillStyle='rgba(0,0,0,.62)'; ctx.fillRect(W-325,10,315,34);
   ctx.fillStyle='#fff'; ctx.fillText(text,W-20,33);
 }
 function enterLevel(n){
@@ -502,6 +523,14 @@ function enterLevel(n){
   level = n;
   player.x = 62; player.y = 272; player.dir = 'right';
   battlebars.style.display='none'; STATE='LEVEL_INTRO'; flash();
+  if (n===5) {
+    trainingTeam=[makeCharizard(),makeLucario(),makeMagikarp()].map(p=>({...p,level:1,baseMax:p.max,baseMoves:p.moves.map(m=>({...m}))}));
+    trainingFirstLoss=false; trainingWon=false;
+    setHud('LEVEL 5 — De trainingsvallei! Trainer Ace daagt je meteen uit. Zijn Gengar is enorm sterk. Durf jij het aan?',[
+      {label:'Ga het gevecht aan! →',cls:'blue',onClick:()=>startTrainingBattle(ACE,true)}
+    ]);
+    return;
+  }
   const text = n === 2
     ? 'LEVEL 2 — De IJsgrot. Drie kristallen openen de uitgang. Los bij elk kristal een rekensom op. Je mag blijven proberen!'
     : n === 3
@@ -527,6 +556,7 @@ function startCrystal(crystal){
 }
 function drawExtraLevel(){
   if(level===4){drawRickWorld();return;}
+  if(level===5){drawTrainingWorld();return;}
   const cave = level === 2;
   const g=ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,cave?'#153b59':'#3c1722'); g.addColorStop(1,cave?'#3f7799':'#662d2b');
@@ -550,7 +580,7 @@ function drawExtraLevel(){
     ctx.strokeStyle='#e6eef7';ctx.lineWidth=3;ctx.strokeRect(caveExit.x,caveExit.y,caveExit.w,caveExit.h);
     ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle=crystals===3?'#322000':'#fff';ctx.fillText(crystals===3?'UITGANG →':'OP SLOT',caveExit.x+50,caveExit.y+55);
     ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 17px Trebuchet MS';ctx.fillText('💎 Kristallen: '+crystals+'/3',20,32);
-    drawLevelBadge('2/4 · De IJsgrot');
+    drawLevelBadge('2/5 · De IJsgrot');
   }else{
     ctx.fillStyle='#9c4932';ctx.fillRect(0,249,W,80);
     for(let i=0;i<10;i++){
@@ -561,7 +591,7 @@ function drawExtraLevel(){
     ctx.fillStyle='#5d2b24';ctx.fillRect(championZone.x,championZone.y,championZone.w,championZone.h);
     drawTrainerFigure(championZone.x+championZone.w/2,championZone.y+72,1.3);
     ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle='#fff';ctx.fillText('↑ Kampioen Nova',championZone.x+championZone.w/2,championZone.y-22);
-    drawLevelBadge('3/4 · Vulkanische Arena');
+    drawLevelBadge('3/5 · Vulkanische Arena');
     ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 16px Trebuchet MS';ctx.fillText('🏅 Alle kristallen verzameld!',20,32);
   }
   drawPlayer();
@@ -591,8 +621,35 @@ function drawRickWorld(){
   if(!rickDone)drawTrainerFigure(rickZone.x+rickZone.w/2,rickZone.y+72,1.3);
   ctx.fillStyle='#143d46';ctx.font='bold 18px Trebuchet MS';
   ctx.fillText(caughtMagikarp?'↑ Trainer Rick':'Rick wacht op Magikarp',rickZone.x+rickZone.w/2,rickZone.y-22);
-  drawLevelBadge('4/4 · Ricks wondere wereld');
+  drawLevelBadge('4/5 · Ricks wondere wereld');
   ctx.textAlign='left';ctx.fillStyle='#143d46';ctx.font='bold 17px Trebuchet MS';ctx.fillText(caughtMagikarp?'🎣 Magikarp in je team!':'🎣 Missie: vang Magikarp',20,32);
+  drawPlayer();
+}
+
+function drawTrainingWorld(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#a9d77f');g.addColorStop(1,'#58a66b');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#f0da9f';ctx.fillRect(0,250,W,78);
+  ctx.fillRect(690,0,48,H);
+  for (const patch of trainingPatches) {
+    drawGrassPatch(patch,'#38865a');
+    const cx=patch.x+patch.w/2,cy=patch.y+patch.h/2;
+    drawBigSprite(patch.key,cx,cy,80);
+    ctx.textAlign='center';ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#143d32';
+    ctx.fillText(patch.name+' · Train hier!',cx,patch.y-9);
+  }
+  ctx.fillStyle='#f5cb6b';ctx.fillRect(aceZone.x-7,aceZone.y-7,aceZone.w+14,aceZone.h+14);
+  ctx.fillStyle='#66578d';ctx.fillRect(aceZone.x,aceZone.y,aceZone.w,aceZone.h);
+  drawTrainerFigure(aceZone.x+aceZone.w/2,aceZone.y+72,1.3);
+  ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle='#173c32';
+  ctx.fillText(trainingWon?'↑ Ace (rematch)':'↑ Trainer Ace',aceZone.x+aceZone.w/2,aceZone.y-17);
+  ctx.textAlign='left';ctx.font='bold 15px Trebuchet MS';ctx.fillStyle='rgba(0,0,0,.62)';
+  ctx.fillRect(10,10,190,85);ctx.fillStyle='#fff';
+  trainingTeam.forEach((p,i)=>ctx.fillText(p.name+' · Lv. '+p.level,20,30+i*22));
+  drawLevelBadge('5/5 · De trainingsvallei');
+  ctx.textAlign='center';ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#173c32';
+  ctx.fillText(trainingWon?'Kampioen! Blijf trainen of daag Ace opnieuw uit.':'Loop het gras in om sterker te worden. Ace wacht rechts!',W/2,H-12);
   drawPlayer();
 }
 
@@ -731,7 +788,7 @@ function updateBars(){
   document.getElementById('playerHp').style.width = (p/pm.max*100)+'%';
   document.getElementById('enemyHpTxt').textContent = e+'/'+en.max;
   document.getElementById('playerHpTxt').textContent = p+'/'+pm.max;
-  document.getElementById('playerHpName').textContent = pm.name;
+  document.getElementById('playerHpName').textContent = pm.name + (pm.level?' Lv. '+pm.level:'');
   document.getElementById('playerHp').style.background =
     p <= pm.max*SAFE_RATIO ? 'linear-gradient(90deg,#ff9800,#ffc107)' : 'linear-gradient(90deg,#4caf50,#8bc34a)';
 }
@@ -739,8 +796,8 @@ function updateBars(){
 function drawBattleScene(){
   // Background fills the whole canvas first (not shaken) so no black edges show.
   const g = ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,level===4?'#17637b':battle.champion?'#702921':'#3a2a5e');
-  g.addColorStop(1,level===4?'#184d43':battle.champion?'#28151b':'#1c1430');
+  g.addColorStop(0,level===5?'#356a39':level===4?'#17637b':battle.champion?'#702921':'#3a2a5e');
+  g.addColorStop(1,level===5?'#183a31':level===4?'#184d43':battle.champion?'#28151b':'#1c1430');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
 
   // Decaying shake offset applied only to the platforms + Pokémon.
@@ -764,7 +821,7 @@ function drawBattleScene(){
   drawBigSprite(battle.enemy.key, W*0.72, eY, 260, false);
   ctx.globalAlpha = 1;
 
-  if (battle.kind === 'trainer') drawTrainerFigure(W*0.90, H*0.16, 1.4);
+  if (battle.kind === 'trainer' || battle.ace) drawTrainerFigure(W*0.90, H*0.16, 1.4);
 
   drawBigSprite(activeMon().key, W*0.28, H*0.74, 230, false);
 
@@ -966,7 +1023,12 @@ function doTrainerMove(m){
     setTimeout(()=> setHud(`${battle.enemy.name} is verslagen!`, []), 400);
     setTimeout(()=>{
       if (battle.ti < battle.roster.length - 1){ battle.busy = false; sendTrainerMon(battle.ti + 1, false); }
-      else if(battle.rick)winGame();
+      else if(battle.rick){
+        battlebars.style.display='none';
+        setHud('Rick en Rayquaza zijn verslagen! 🏅 Er wacht nog één echte uitdaging: in de trainingsvallei kun je voor het eerst verliezen.',[
+          {label:'Naar de trainingsvallei →',cls:'blue',onClick:()=>enterLevel(5)}
+        ]);
+      }
       else if(battle.champion){
         battlebars.style.display='none';
         setHud(`Kampioen Nova is verslagen! 🏅 Maar Rick heeft nog een bijzondere uitdaging voor je, ${playerName}!`,[
@@ -975,7 +1037,7 @@ function doTrainerMove(m){
       }
       else {
         battlebars.style.display='none';
-        setHud(`Rivaal Shade verslagen! 🏅 ${playerName}, je hebt nog drie levels te gaan. Op naar de IJsgrot!`,[
+        setHud(`Rivaal Shade verslagen! 🏅 ${playerName}, je hebt nog vier levels te gaan. Op naar de IJsgrot!`,[
           {label:'Naar level 2 →',cls:'blue',onClick:()=>enterLevel(2)}
         ]);
       }
@@ -1004,19 +1066,104 @@ function enemyAttack(isMewtwo){
 }
 
 // ============================================================
+//  LEVEL 5 — real battles, persistent growth and repeatable rematches
+// ============================================================
+function healTrainingTeam(){
+  trainingTeam.forEach(p=>p.hp=p.max);
+}
+function trainingReturn(){
+  healTrainingTeam();
+  Object.keys(keys).forEach(k=>keys[k]=false);
+  player.x=80;player.y=263;player.dir='right';
+  battlebars.style.display='none';hideHud();showScreen(null);STATE='OVERWORLD';
+}
+function startTrainingBattle(foe,ace){
+  Object.keys(keys).forEach(k=>keys[k]=false);
+  healTrainingTeam();
+  STATE='BATTLE';flash();
+  battle={kind:'training',ace,team:trainingTeam,active:0,busy:false,t:0,faint:null,
+    enemy:{...foe,hp:foe.max}};
+  battlebars.style.display='block';maxHudH=0;
+  setEnemyName((ace?'Ace: ':'Wild ')+foe.name);updateBars();
+  trainingPrompt(ace?'Trainer Ace stuurt zijn sterke Gengar op je af!':'Een wilde '+foe.name+' verschijnt! Versla hem om een level omhoog te gaan.');
+}
+function trainingPrompt(message='Kies een aanval.'){
+  battle.busy=false;
+  const list=activeMon().moves.map(m=>({label:m.name+' ('+m.dmg+')',onClick:()=>trainingMove(m)}));
+  if(battle.team.some((p,i)=>i!==battle.active&&p.hp>0))
+    list.push({label:'🔄 Wissel Pokémon',cls:'blue',onClick:()=>trainingSwitchMenu(false)});
+  setHud(message,list);
+}
+function trainingSwitchMenu(forced){
+  if(!forced&&battle.busy)return;
+  const choices=battle.team.map((p,i)=>({p,i})).filter(({p,i})=>i!==battle.active&&p.hp>0)
+    .map(({p,i})=>({label:p.name+' Lv. '+p.level+' ('+p.hp+'/'+p.max+' HP)',cls:'blue',
+      onClick:()=>{
+        if(!forced&&battle.busy)return;
+        battle.active=i;updateBars();
+        if(forced){trainingPrompt('Ga, '+p.name+'!');}
+        else {battle.busy=true;setHud('Ga, '+p.name+'!',[]);setTimeout(trainingEnemyTurn,600);}
+      }}));
+  if(!forced)choices.push({label:'↩ Terug',onClick:()=>trainingPrompt()});
+  setHud(forced?'Kies een Pokémon die nog kan vechten.':'Welke Pokémon wil je sturen?',choices);
+}
+function trainingMove(m){
+  if(battle.busy||activeMon().hp<=0)return;
+  battle.busy=true;
+  const p=activeMon();
+  battle.enemy.hp=Math.max(0,battle.enemy.hp-m.dmg);
+  setHud(p.name+' gebruikt '+m.name+' en doet '+m.dmg+' schade!',[]);updateBars();shake();
+  if(battle.enemy.hp===0){
+    battle.faint={t:0};
+    setTimeout(()=>{
+      if(battle.ace){
+        trainingWon=true;winGame();
+      }else{
+        p.level++;p.max=p.baseMax+14*(p.level-1);
+        p.moves=p.baseMoves.map(move=>({...move,dmg:move.dmg+5*(p.level-1)}));
+        p.hp=p.max;updateBars();
+        setHud('🎉 '+p.name+' is nu level '+p.level+'! +14 HP en +5 schade per aanval. Je team is weer genezen.',[
+          {label:'Verder trainen →',cls:'blue',onClick:trainingReturn}
+        ]);
+      }
+    },650);
+  }else setTimeout(trainingEnemyTurn,650);
+}
+function trainingEnemyTurn(){
+  const p=activeMon(),damage=battle.enemy.attack;
+  p.hp=Math.max(0,p.hp-damage);
+  setHud(battle.enemy.name+' doet '+damage+' schade!'+(p.hp===0?' '+p.name+' is uitgeschakeld!':''),[]);
+  updateBars();shake();
+  setTimeout(()=>{
+    if(p.hp>0){trainingPrompt();return;}
+    if(battle.team.some(mon=>mon.hp>0)){trainingSwitchMenu(true);return;}
+    const first=battle.ace&&!trainingFirstLoss;
+    if(battle.ace)trainingFirstLoss=true;
+    setHud(first?'Je hebt je eerste gevecht tegen Ace verloren. Geen zorgen! Train in het hoge gras: na elke overwinning wordt jouw Pokémon sterker. Kom dan terug voor een revanche!':
+      'Je hebt verloren. Je Pokémon worden genezen. Probeer gerust opnieuw!',[
+      {label:'Naar het trainingsveld →',cls:'blue',onClick:trainingReturn}
+    ]);
+  },700);
+}
+
+// ============================================================
 //  WIN -> POEM
 // ============================================================
 function winGame(){
   battlebars.style.display = 'none'; hideHud(); STATE = 'WIN';
   document.getElementById('winTitle').textContent = `Gefeliciteerd, ${playerName}! 🎉`;
   document.getElementById('winText').textContent =
-    `Je hebt alle vier de levels voltooid, de kristallen verzameld, Magikarp gevangen én Trainer Rick met zijn legendarische Rayquaza verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
+    `Je hebt alle vijf de levels voltooid, Magikarp gevangen en Trainer Rick verslagen. Door te blijven trainen heb je ook Trainer Ace verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
+  healTrainingTeam();
+  screens.win.querySelectorAll('.confetti').forEach(c=>c.remove());
   spawnConfetti(); showScreen('win');
 }
 document.getElementById('toPoemBtn').onclick = () => {
   document.getElementById('poemBox').textContent = POEM;
   showScreen('poem'); STATE = 'POEM';
 };
+document.getElementById('continueTrainingBtn').onclick = trainingReturn;
+document.getElementById('poemTrainingBtn').onclick = trainingReturn;
 document.getElementById('replayBtn').onclick = () => location.reload();
 
 function spawnConfetti(){
