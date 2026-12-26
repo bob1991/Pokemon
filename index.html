@@ -341,6 +341,18 @@ const rickZone = { x:765, y:220, w:130, h:125 };
 
 // Level 5 keeps each party member's strength across encounters.
 let trainingTeam = [], trainingFirstLoss = false, trainingWon = false;
+const MAX_TRAINING_TEAM = 6;
+const WILD_MOVES = {
+  caterpie:[{name:'Tackle 🐛',dmg:22},{name:'Bug Bite 🍃',dmg:28},{name:'String Shot 🕸️',dmg:16}],
+  weedle:[{name:'Poison Sting ☠️',dmg:24},{name:'Bug Bite 🍃',dmg:30},{name:'Tackle 🐛',dmg:19}],
+  gyarados:[{name:'Aqua Tail 🌊',dmg:35},{name:'Crunch 🦷',dmg:30},{name:'Dragon Breath 🐉',dmg:28}],
+};
+function makeCaughtTrainingMon(enemy){
+  const max=enemy.key==='gyarados'?115:enemy.key==='weedle'?79:70;
+  const baseMoves=WILD_MOVES[enemy.key].map(m=>({...m}));
+  return {key:enemy.key,name:enemy.name,hp:max,max,level:1,baseMax:max,
+    moves:baseMoves.map(m=>({...m})),baseMoves};
+}
 const aceZone = {x:770,y:210,w:145,h:130};
 const trainingPatches = [
   {x:215,y:74,w:185,h:145,key:'caterpie',name:'Caterpie',max:50,attack:9},
@@ -637,7 +649,7 @@ function drawTrainingWorld(){
     const cx=patch.x+patch.w/2,cy=patch.y+patch.h/2;
     drawBigSprite(patch.key,cx,cy,80);
     ctx.textAlign='center';ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#143d32';
-    ctx.fillText(patch.name+' · Train hier!',cx,patch.y-9);
+    ctx.fillText(patch.name+' · Vang of train!',cx,patch.y-9);
   }
   ctx.fillStyle='#f5cb6b';ctx.fillRect(aceZone.x-7,aceZone.y-7,aceZone.w+14,aceZone.h+14);
   ctx.fillStyle='#66578d';ctx.fillRect(aceZone.x,aceZone.y,aceZone.w,aceZone.h);
@@ -645,8 +657,9 @@ function drawTrainingWorld(){
   ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle='#173c32';
   ctx.fillText(trainingWon?'↑ Ace (rematch)':'↑ Trainer Ace',aceZone.x+aceZone.w/2,aceZone.y-17);
   ctx.textAlign='left';ctx.font='bold 15px Trebuchet MS';ctx.fillStyle='rgba(0,0,0,.62)';
-  ctx.fillRect(10,10,190,85);ctx.fillStyle='#fff';
-  trainingTeam.forEach((p,i)=>ctx.fillText(p.name+' · Lv. '+p.level,20,30+i*22));
+  ctx.fillRect(10,10,190,34+trainingTeam.length*21);ctx.fillStyle='#fff';
+  ctx.fillText('Team: '+trainingTeam.length+'/'+MAX_TRAINING_TEAM,20,30);
+  trainingTeam.forEach((p,i)=>ctx.fillText(p.name+' · Lv. '+p.level,20,51+i*21));
   drawLevelBadge('5/5 · De trainingsvallei');
   ctx.textAlign='center';ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#173c32';
   ctx.fillText(trainingWon?'Kampioen! Blijf trainen of daag Ace opnieuw uit.':'Loop het gras in om sterker te worden. Ace wacht rechts!',W/2,H-12);
@@ -1085,14 +1098,64 @@ function startTrainingBattle(foe,ace){
     enemy:{...foe,hp:foe.max}};
   battlebars.style.display='block';maxHudH=0;
   setEnemyName((ace?'Ace: ':'Wild ')+foe.name);updateBars();
-  trainingPrompt(ace?'Trainer Ace stuurt zijn sterke Gengar op je af!':'Een wilde '+foe.name+' verschijnt! Versla hem om een level omhoog te gaan.');
+  trainingPrompt(ace?'Trainer Ace stuurt zijn sterke Gengar op je af!':'Een wilde '+foe.name+' verschijnt! Versla hem om een level omhoog te gaan, of verzwak hem tot de helft om hem te vangen!');
 }
 function trainingPrompt(message='Kies een aanval.'){
   battle.busy=false;
   const list=activeMon().moves.map(m=>({label:m.name+' ('+m.dmg+')',onClick:()=>trainingMove(m)}));
+  if(!battle.ace){
+    if(battle.enemy.hp>battle.enemy.max*.5){
+      list.push({label:'Voorzichtig verzwakken',cls:'blue',onClick:trainingGentleMove});
+    }
+    list.push({label:'⚪ Gooi Poké Ball',cls:'red',disabled:battle.enemy.hp>battle.enemy.max*.5,onClick:trainingCatchMenu});
+  }
   if(battle.team.some((p,i)=>i!==battle.active&&p.hp>0))
     list.push({label:'🔄 Wissel Pokémon',cls:'blue',onClick:()=>trainingSwitchMenu(false)});
   setHud(message,list);
+}
+function trainingGentleMove(){
+  if(battle.busy||battle.ace||battle.enemy.hp<=battle.enemy.max*.5)return;
+  battle.busy=true;
+  const damage=Math.min(battle.enemy.hp-1,Math.ceil(battle.enemy.max*.35));
+  battle.enemy.hp-=damage;
+  setHud(activeMon().name+' verzwakt '+battle.enemy.name+' voorzichtig!',[]);updateBars();shake();
+  setTimeout(trainingEnemyTurn,650);
+}
+function trainingCatchMenu(){
+  if(battle.busy||battle.ace||battle.enemy.hp<=0||battle.enemy.hp>battle.enemy.max*.5)return;
+  if(trainingTeam.length<MAX_TRAINING_TEAM){trainingCatch(null);return;}
+  battle.busy=true;
+  const options=trainingTeam.map((p,i)=>({label:p.name+' Lv. '+p.level,cls:'blue',onClick:()=>{
+    setHud('Wil je '+p.name+' (Lv. '+p.level+') echt vrijlaten om '+battle.enemy.name+' te vangen?',[
+      {label:'Ja, wissel Pokémon',cls:'red',onClick:()=>trainingCatch(i)},
+      {label:'Nee, kies opnieuw',cls:'blue',onClick:()=>{battle.busy=false;trainingCatchMenu();}}
+    ]);
+  }}));
+  options.push({label:'↩ Niet vangen',onClick:()=>trainingPrompt('Je team blijft zoals het is. Kies een aanval.')});
+  setHud('Je team zit vol (6/6). Kies één Pokémon om vrij te laten, of ga verder met vechten.',options);
+}
+function trainingCatch(replaceIndex){
+  if(battle.ace||battle.enemy.hp<=0||battle.enemy.hp>battle.enemy.max*.5)return;
+  if(replaceIndex===null&&(battle.busy||trainingTeam.length>=MAX_TRAINING_TEAM))return;
+  if(replaceIndex!==null&&(!battle.busy||trainingTeam.length!==MAX_TRAINING_TEAM||
+     !Number.isInteger(replaceIndex)||replaceIndex<0||replaceIndex>=trainingTeam.length))return;
+  battle.busy=true;
+  const newMon=makeCaughtTrainingMon(battle.enemy);
+  const old=replaceIndex===null?null:trainingTeam[replaceIndex];
+  ballAnim={active:true,t:0};setHud('Je gooit een Poké Ball...',[]);
+  setTimeout(()=>setHud('De bal wiebelt... 1... 2... 3...',[]),900);
+  setTimeout(()=>{
+    ballAnim.active=false;
+    if(old)trainingTeam.splice(replaceIndex,1,newMon);
+    else trainingTeam.push(newMon);
+    healTrainingTeam();
+    battle.active=replaceIndex===null?battle.active:Math.min(battle.active,trainingTeam.length-1);
+    updateBars();
+    setHud('🎉 '+newMon.name+' gevangen! '+(old?old.name+' is vrijgelaten. ':'')+
+      'Team: '+trainingTeam.length+'/'+MAX_TRAINING_TEAM+'. Train je nieuwe Pokémon en maak hem sterker!',[
+      {label:'Verder trainen →',cls:'blue',onClick:trainingReturn}
+    ]);
+  },2200);
 }
 function trainingSwitchMenu(forced){
   if(!forced&&battle.busy)return;
@@ -1139,7 +1202,7 @@ function trainingEnemyTurn(){
     if(battle.team.some(mon=>mon.hp>0)){trainingSwitchMenu(true);return;}
     const first=battle.ace&&!trainingFirstLoss;
     if(battle.ace)trainingFirstLoss=true;
-    setHud(first?'Je hebt je eerste gevecht tegen Ace verloren. Geen zorgen! Train in het hoge gras: na elke overwinning wordt jouw Pokémon sterker. Kom dan terug voor een revanche!':
+    setHud(first?'Je hebt je eerste gevecht tegen Ace verloren. Geen zorgen! Train in het hoge gras: na elke overwinning wordt jouw Pokémon sterker. Vang ook nieuwe Pokémon met een Poké Ball. Kom dan terug voor een revanche!':
       'Je hebt verloren. Je Pokémon worden genezen. Probeer gerust opnieuw!',[
       {label:'Naar het trainingsveld →',cls:'blue',onClick:trainingReturn}
     ]);
