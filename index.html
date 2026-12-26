@@ -311,6 +311,10 @@ Promise.all([
   loadSprite('mewtwo',    'assets/mewtwo.png'),
   loadSprite('gyarados',  'assets/gyarados.png'),
   loadSprite('gengar',    'assets/gengar.png'),
+  loadSprite('magikarp',  'assets/magikarp.svg'),
+  loadSprite('caterpie',  'assets/caterpie.svg'),
+  loadSprite('weedle',    'assets/weedle.svg'),
+  loadSprite('rayquaza',  'assets/rayquaza.svg'),
 ]);
 
 // ---------- Game state ----------
@@ -329,6 +333,9 @@ const crystalZones = [
 const caveExit = { x:830, y:233, w:100, h:100 };
 const championZone = { x:760, y:217, w:130, h:125 };
 let championDone = false;
+let caughtMagikarp = false, rickDone = false;
+const magikarpPond = { x:170, y:190, w:210, h:170 };
+const rickZone = { x:765, y:220, w:130, h:125 };
 
 const TILE = 48;
 const player = { x: 90, y: 275, w: 40, h: 46, dir: 'right', step: 0 };
@@ -427,6 +434,11 @@ function updateOverworld(){
     if (!championDone && overlaps(player, championZone)) { championDone = true; startTrainer(true); }
     return;
   }
+  if (level === 4) {
+    if (!caughtMagikarp && overlaps(player, magikarpPond)) { startMagikarp(); return; }
+    if (caughtMagikarp && !rickDone && overlaps(player, rickZone)) { rickDone=true; startTrainer(false,true); }
+    return;
+  }
   if (!oakDone && overlaps(player, oakZone)) { startOak(); return; }
   if (gotCharizard && !caughtLucario && !lucarioGrass.used && overlaps(player, lucarioGrass)) {
     lucarioGrass.used = true; startLucario(); return;
@@ -463,7 +475,7 @@ function drawOverworld(){
 
   drawPlayer();
 
-  drawLevelBadge('1/3 · Bosroute');
+  drawLevelBadge('1/4 · Bosroute');
   // party badge
   const party = [];
   if (gotCharizard) party.push('🔥 Charizard');
@@ -492,7 +504,9 @@ function enterLevel(n){
   battlebars.style.display='none'; STATE='LEVEL_INTRO'; flash();
   const text = n === 2
     ? 'LEVEL 2 — De IJsgrot. Drie kristallen openen de uitgang. Los bij elk kristal een rekensom op. Je mag blijven proberen!'
-    : 'LEVEL 3 — De Vulkanische Arena. De kampioen wacht! Kies slimme aanvallen en wissel je Pokémon als dat helpt.';
+    : n === 3
+      ? 'LEVEL 3 — De Vulkanische Arena. De kampioen wacht! Kies slimme aanvallen en wissel je Pokémon als dat helpt.'
+      : 'LEVEL 4 — Ricks wondere wereld! Vang eerst Magikarp bij de vijver. Daarna wacht Trainer Rick op je met drie Pokémon. De laatste is een echte verrassing!';
   setHud(text,[{label:'Op avontuur! →',cls:'blue',onClick:()=>{hideHud();STATE='OVERWORLD';}}]);
 }
 function startCrystal(crystal){
@@ -512,6 +526,7 @@ function startCrystal(crystal){
   ask(crystal.question);
 }
 function drawExtraLevel(){
+  if(level===4){drawRickWorld();return;}
   const cave = level === 2;
   const g=ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,cave?'#153b59':'#3c1722'); g.addColorStop(1,cave?'#3f7799':'#662d2b');
@@ -535,7 +550,7 @@ function drawExtraLevel(){
     ctx.strokeStyle='#e6eef7';ctx.lineWidth=3;ctx.strokeRect(caveExit.x,caveExit.y,caveExit.w,caveExit.h);
     ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle=crystals===3?'#322000':'#fff';ctx.fillText(crystals===3?'UITGANG →':'OP SLOT',caveExit.x+50,caveExit.y+55);
     ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 17px Trebuchet MS';ctx.fillText('💎 Kristallen: '+crystals+'/3',20,32);
-    drawLevelBadge('2/3 · De IJsgrot');
+    drawLevelBadge('2/4 · De IJsgrot');
   }else{
     ctx.fillStyle='#9c4932';ctx.fillRect(0,249,W,80);
     for(let i=0;i<10;i++){
@@ -546,9 +561,38 @@ function drawExtraLevel(){
     ctx.fillStyle='#5d2b24';ctx.fillRect(championZone.x,championZone.y,championZone.w,championZone.h);
     drawTrainerFigure(championZone.x+championZone.w/2,championZone.y+72,1.3);
     ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle='#fff';ctx.fillText('↑ Kampioen Nova',championZone.x+championZone.w/2,championZone.y-22);
-    drawLevelBadge('3/3 · Vulkanische Arena');
+    drawLevelBadge('3/4 · Vulkanische Arena');
     ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 16px Trebuchet MS';ctx.fillText('🏅 Alle kristallen verzameld!',20,32);
   }
+  drawPlayer();
+}
+
+function drawRickWorld(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#83cdac');g.addColorStop(1,'#68b994');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#ffdea4';ctx.fillRect(0,252,W,68);
+  ctx.fillStyle='#c8f4e5';
+  const flowerColors=['#fff2a1','#ffa6cb','#e3c2ff','#ffffff'];
+  for(let i=0;i<32;i++){
+    const x=36+(i*83)%887,y=i%2?70+(i*29)%110:375+(i*13)%115;
+    ctx.fillStyle=flowerColors[i%4]; ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#ffac44';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();
+  }
+  const cx=magikarpPond.x+magikarpPond.w/2,cy=magikarpPond.y+magikarpPond.h/2;
+  ctx.fillStyle='#afddca';ctx.beginPath();ctx.ellipse(cx,cy,123,98,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#319bd6';ctx.beginPath();ctx.ellipse(cx,cy,106,82,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#a1e9fa';ctx.lineWidth=3;
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(cx+38-i*42,cy+35-i*27,18,5,0,0,Math.PI*2);ctx.stroke();}
+  if(!caughtMagikarp)drawBigSprite('magikarp',cx,cy,92);
+  ctx.textAlign='center';ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#143d46';
+  ctx.fillText(caughtMagikarp?'Magikarp gevangen!':'↑ Vang Magikarp!',cx,magikarpPond.y-20);
+  ctx.fillStyle=caughtMagikarp?'#ffd66a':'#d7e3d7';ctx.fillRect(rickZone.x-8,rickZone.y-8,rickZone.w+16,rickZone.h+16);
+  ctx.fillStyle='#537fa1';ctx.fillRect(rickZone.x,rickZone.y,rickZone.w,rickZone.h);
+  if(!rickDone)drawTrainerFigure(rickZone.x+rickZone.w/2,rickZone.y+72,1.3);
+  ctx.fillStyle='#143d46';ctx.font='bold 18px Trebuchet MS';
+  ctx.fillText(caughtMagikarp?'↑ Trainer Rick':'Rick wacht op Magikarp',rickZone.x+rickZone.w/2,rickZone.y-22);
+  drawLevelBadge('4/4 · Ricks wondere wereld');
+  ctx.textAlign='left';ctx.fillStyle='#143d46';ctx.font='bold 17px Trebuchet MS';ctx.fillText(caughtMagikarp?'🎣 Magikarp in je team!':'🎣 Missie: vang Magikarp',20,32);
   drawPlayer();
 }
 
@@ -670,6 +714,10 @@ const MOVES_LUC = [
   { name:'Close Combat 🥊', dmg:33 },
   { name:'Flash Cannon ✨', dmg:27 },
 ];
+const MOVES_MAG = [
+  {name:'Tackle 🐟',dmg:16},{name:'Flail 🌊',dmg:22},{name:'Splash 💦',dmg:8}
+];
+function makeMagikarp(){return {key:'magikarp',name:'Magikarp',hp:80,max:80,moves:MOVES_MAG};}
 function makeCharizard(){ return { key:'charizard', name:'Charizard', hp:120, max:120, moves:MOVES_CHAR }; }
 function makeLucario(){   return { key:'lucario',   name:'Lucario',   hp:100, max:100, moves:MOVES_LUC  }; }
 function activeMon(){ return battle.team[battle.active]; }
@@ -691,7 +739,8 @@ function updateBars(){
 function drawBattleScene(){
   // Background fills the whole canvas first (not shaken) so no black edges show.
   const g = ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,battle.champion?'#702921':'#3a2a5e'); g.addColorStop(1,battle.champion?'#28151b':'#1c1430');
+  g.addColorStop(0,level===4?'#17637b':battle.champion?'#702921':'#3a2a5e');
+  g.addColorStop(1,level===4?'#184d43':battle.champion?'#28151b':'#1c1430');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
 
   // Decaying shake offset applied only to the platforms + Pokémon.
@@ -809,6 +858,39 @@ function throwBallLucario(){
 //  RIVAL TRAINER — several Pokémon, ending with Mewtwo
 //  (challenging, but you can never lose)
 // ============================================================
+// The pond encounter is guided just like the original Lucario catch.
+function startMagikarp(){
+  flash(); STATE='BATTLE';
+  battle={kind:'wild',team:[makeCharizard(),makeLucario()],active:0,busy:false,t:0,faint:null,dmgMult:1,
+    enemy:{key:'magikarp',name:'Magikarp',hp:84,max:84}};
+  setEnemyName('Magikarp');battlebars.style.display='block';maxHudH=0;updateBars();
+  promptMagikarp('Een wilde Magikarp springt uit de vijver! Verzwak hem tot de helft van zijn leven en gooi een Poké Ball.');
+}
+function promptMagikarp(text){
+  const canCatch=battle.enemy.hp<=battle.enemy.max*.5;
+  const choices=activeMon().moves.map(m=>({label:m.name,onClick:()=>doMagikarpMove(m)}));
+  choices.push({label:'⚪ Gooi Poké Ball',cls:'red',disabled:!canCatch,onClick:catchMagikarp});
+  setHud(text,choices);
+}
+function doMagikarpMove(m){
+  if(battle.busy)return;battle.busy=true;
+  battle.enemy.hp=Math.max(8,battle.enemy.hp-m.dmg);
+  setHud(`${activeMon().name} gebruikt ${m.name}!`,[]);updateBars();shake();
+  setTimeout(()=>setHud('Magikarp spat water alle kanten op met Splash! 💦',[]),800);
+  setTimeout(()=>{battle.busy=false;promptMagikarp(battle.enemy.hp<=battle.enemy.max*.5?'Nu is je kans! Gooi de Poké Ball!':'Verzwak Magikarp nog een beetje.');},1650);
+}
+function catchMagikarp(){
+  if(battle.busy||battle.enemy.hp>battle.enemy.max*.5)return;
+  battle.busy=true;ballAnim={active:true,t:0};setHud('Je gooit de Poké Ball...',[]);
+  setTimeout(()=>setHud('De bal wiebelt... 1... 2... 3...',[]),900);
+  setTimeout(()=>{
+    ballAnim.active=false;caughtMagikarp=true;
+    setHud(`Hebbes, ${playerName}! Magikarp zit in je team! 🐟 Ga naar rechts en daag Trainer Rick uit!`,[
+      {label:'Verder →',cls:'blue',onClick:()=>{battlebars.style.display='none';hideHud();STATE='OVERWORLD';player.x=magikarpPond.x+magikarpPond.w+25;player.y=273;}}
+    ]);
+  },2200);
+}
+
 const TRAINER_NAME = 'Rivaal Shade';
 const TRAINER_TEAM = [
   { key:'gyarados', name:'Gyarados', max:90 },
@@ -820,12 +902,17 @@ const CHAMPION_TEAM = [
   { key:'charizard', name:'Charizard', max:125, weak:['Dragon Claw','Aura Sphere'] },
   { key:'mewtwo', name:'Mewtwo', max:190, weak:['Dragon Claw','Flash Cannon'] },
 ];
-function startTrainer(champion=false){
+const RICK_TEAM = [
+  {key:'caterpie',name:'Caterpie',max:65,weak:['Flamethrower','Flash Cannon']},
+  {key:'weedle',name:'Weedle',max:85,weak:['Flamethrower','Close Combat']},
+  {key:'rayquaza',name:'Rayquaza',max:235,weak:['Dragon Claw','Aura Sphere']},
+];
+function startTrainer(champion=false,rick=false){
   flash(); STATE = 'BATTLE';
-  battle = { kind:'trainer', team:[ makeCharizard(), makeLucario() ], active:0,
+  battle = { kind:'trainer', team:[ makeCharizard(), makeLucario(), ...(rick?[makeMagikarp()]:[]) ], active:0,
              busy:false, t:0, faint:null, dmgMult:1, ti:0, enemy:null,
-             roster:champion?CHAMPION_TEAM:TRAINER_TEAM,
-             opponent:champion?'Kampioen Nova':TRAINER_NAME, champion };
+             roster:rick?RICK_TEAM:champion?CHAMPION_TEAM:TRAINER_TEAM,
+             opponent:rick?'Trainer Rick':champion?'Kampioen Nova':TRAINER_NAME, champion,rick };
   battlebars.style.display = 'block';
   maxHudH = 0;
   sendTrainerMon(0, true);
@@ -838,7 +925,8 @@ function sendTrainerMon(i, first){
   const lead = first
     ? `${battle.opponent} verspert je pad! "Dus jij wilt de beste worden, ${playerName}? Bewijs het maar!" ${battle.opponent} stuurt ${mon.name} eropuit!`
     : `${battle.opponent} stuurt ${mon.name} eropuit!`;
-  setHud(lead + (battle.champion?' Tip: '+mon.weak.join(' of ')+' werkt extra goed!':' Kies een actie:'), trainerChoices());
+  const reveal=battle.rick&&mon.key==='rayquaza'?' Rick haalt zijn geheime wapen tevoorschijn: de legendarische Rayquaza! 🐉':'';
+  setHud(lead + reveal + (battle.champion||battle.rick?' Tip: '+mon.weak.join(' of ')+' werkt extra goed!':' Kies een actie:'), trainerChoices());
 }
 function trainerChoices(){
   const list = activeMon().moves.map(m => ({ label:m.name, onClick:()=>doTrainerMove(m) }));
@@ -862,26 +950,32 @@ function doSwitch(idx){
   updateBars();
   setHud(`Kom terug, ${outgoing}! Ga, ${pm.name}! 💪`, []);
   // Switching uses your turn — the opponent gets to attack (but you still can't lose).
-  setTimeout(()=> enemyAttack(battle.enemy.key === 'mewtwo'), 950);
+  setTimeout(()=> enemyAttack((battle.enemy.key === 'mewtwo'||battle.enemy.key === 'rayquaza')), 950);
   setTimeout(()=>{ battle.busy = false; setHud('Kies een actie:', trainerChoices()); }, 2100);
 }
 function doTrainerMove(m){
   if (battle.busy) return; battle.busy = true;
-  const isMewtwo = battle.enemy.key === 'mewtwo';
-  const smart = battle.champion && battle.enemy.weak.some(n => m.name.startsWith(n));
+  const isMewtwo = (battle.enemy.key === 'mewtwo'||battle.enemy.key === 'rayquaza');
+  const smart = (battle.champion||battle.rick) && battle.enemy.weak.some(n => m.name.startsWith(n));
   const dealt = Math.round(m.dmg * battle.dmgMult * (smart?1.4:1));
   battle.enemy.hp = Math.max(0, battle.enemy.hp - dealt);
-  setHud(battle.champion ? `${activeMon().name} gebruikt ${m.name}!${smart?' Super effectief! ⭐':''}` : hitText(m), []); updateBars(); shake();
+  setHud((battle.champion||battle.rick) ? `${activeMon().name} gebruikt ${m.name}!${smart?' Super effectief! ⭐':''}` : hitText(m), []); updateBars(); shake();
 
   if (battle.enemy.hp <= 0){
     battle.faint = { t:0 };
     setTimeout(()=> setHud(`${battle.enemy.name} is verslagen!`, []), 400);
     setTimeout(()=>{
       if (battle.ti < battle.roster.length - 1){ battle.busy = false; sendTrainerMon(battle.ti + 1, false); }
-      else if(battle.champion) winGame();
+      else if(battle.rick)winGame();
+      else if(battle.champion){
+        battlebars.style.display='none';
+        setHud(`Kampioen Nova is verslagen! 🏅 Maar Rick heeft nog een bijzondere uitdaging voor je, ${playerName}!`,[
+          {label:'Naar Ricks wondere wereld →',cls:'blue',onClick:()=>enterLevel(4)}
+        ]);
+      }
       else {
         battlebars.style.display='none';
-        setHud(`Rivaal Shade verslagen! 🏅 ${playerName}, je hebt nog twee levels te gaan. Op naar de IJsgrot!`,[
+        setHud(`Rivaal Shade verslagen! 🏅 ${playerName}, je hebt nog drie levels te gaan. Op naar de IJsgrot!`,[
           {label:'Naar level 2 →',cls:'blue',onClick:()=>enterLevel(2)}
         ]);
       }
@@ -897,12 +991,12 @@ function enemyAttack(isMewtwo){
     // MERCY RULE — once your active Pokémon is below 35% HP it can no longer be hurt.
     if (isMewtwo){
       battle.dmgMult = Math.min(2.2, battle.dmgMult + 0.6);
-      setHud(`Mewtwo verliest zijn moed! Het gebruikt DEKKING OMLAAG — zijn eigen Verdediging daalt! Jouw aanvallen doen nu nóg meer pijn! 💪`, []);
+      setHud(`${battle.enemy.name} verliest zijn moed! Het gebruikt DEKKING OMLAAG — zijn eigen Verdediging daalt! Jouw aanvallen doen nu nóg meer pijn! 💪`, []);
     } else {
       setHud(`De aanval van ${battle.enemy.name} ketst af op jouw strijdlustige ${pm.name}!`, []);
     }
   } else {
-    const dmg = (isMewtwo ? (12 + Math.floor(Math.random()*9)) : (8 + Math.floor(Math.random()*7))) + (battle.champion?5:0);
+    const dmg = (isMewtwo ? (12 + Math.floor(Math.random()*9)) : (8 + Math.floor(Math.random()*7))) + (battle.rick?7:battle.champion?5:0);
     pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - dmg);
     setHud(`${battle.enemy.name} slaat terug met een krachtige aanval!`, []);
   }
@@ -916,7 +1010,7 @@ function winGame(){
   battlebars.style.display = 'none'; hideHud(); STATE = 'WIN';
   document.getElementById('winTitle').textContent = `Gefeliciteerd, ${playerName}! 🎉`;
   document.getElementById('winText').textContent =
-    `Je hebt alle drie de levels voltooid, de drie kristallen verzameld én Kampioen Nova verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
+    `Je hebt alle vier de levels voltooid, de kristallen verzameld, Magikarp gevangen én Trainer Rick met zijn legendarische Rayquaza verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
   spawnConfetti(); showScreen('win');
 }
 document.getElementById('toPoemBtn').onclick = () => {

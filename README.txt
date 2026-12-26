@@ -13,7 +13,8 @@ HOE SPEEL JE HET
    Kies welke aanval dan ook — je wint altijd!
 7. Level 2: vind drie kristallen in de IJsgrot en los de rekensommen op. Bij een fout mag je opnieuw proberen.
 8. Level 3: betreed de Vulkanische Arena en versla Kampioen Nova. Kies effectieve aanvallen en wissel je Pokémon. Je kunt nog steeds niet verliezen!
-9. Geniet van het Gefeliciteerd-scherm en daarna je gedicht.
+9. Level 4: Ricks wondere wereld! Vang eerst Magikarp bij de vijver en daag daarna Trainer Rick uit. Hij heeft Caterpie, Weedle en een geheime, legendarische Pokémon.
+10. Geniet van het Gefeliciteerd-scherm en daarna je gedicht.
 
 JE GEDICHT TOEVOEGEN
 --------------------
@@ -31,6 +32,6 @@ Laat de back-ticks staan. Sla het bestand op. Klaar — herlaad het spel om het 
 BESTANDEN
 ---------
 index.html  ............ het hele spel
-assets/     ............ de Pokémon-plaatjes (Charizard, Lucario, Gyarados, Gengar, Mewtwo)
+assets/     ............ de Pokémon-plaatjes (Charizard, Lucario, Gyarados, Gengar, Mewtwo, Magikarp, Caterpie, Weedle, Rayquaza)
 
 Alles werkt offline. Houd index.html en de map assets bij elkaar.
