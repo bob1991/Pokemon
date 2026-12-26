@@ -319,6 +319,16 @@ let playerName = 'Trainer';
 
 // progression flags
 let oakDone = false, gotCharizard = false, caughtLucario = false, trainerDone = false;
+let level = 1;
+let crystals = 0;
+const crystalZones = [
+  { x:225, y:135, w:85, h:85, question:'Hoeveel is 7 × 6?', answers:[36,42,48], correct:42, used:false },
+  { x:470, y:350, w:85, h:85, question:'Hoeveel is 84 − 27?', answers:[57,67,47], correct:57, used:false },
+  { x:670, y:105, w:85, h:85, question:'Hoeveel is 96 ÷ 8?', answers:[14,8,12], correct:12, used:false },
+];
+const caveExit = { x:830, y:233, w:100, h:100 };
+const championZone = { x:760, y:217, w:130, h:125 };
+let championDone = false;
 
 const TILE = 48;
 const player = { x: 90, y: 275, w: 40, h: 46, dir: 'right', step: 0 };
@@ -406,6 +416,17 @@ function updateOverworld(){
   player.x = Math.max(10, Math.min(W - player.w - 10, player.x));
   player.y = Math.max(10, Math.min(H - player.h - 10, player.y));
 
+  if (level === 2) {
+    for (const crystal of crystalZones) {
+      if (!crystal.used && overlaps(player, crystal)) { startCrystal(crystal); return; }
+    }
+    if (crystals === crystalZones.length && overlaps(player, caveExit)) { enterLevel(3); return; }
+    return;
+  }
+  if (level === 3) {
+    if (!championDone && overlaps(player, championZone)) { championDone = true; startTrainer(true); }
+    return;
+  }
   if (!oakDone && overlaps(player, oakZone)) { startOak(); return; }
   if (gotCharizard && !caughtLucario && !lucarioGrass.used && overlaps(player, lucarioGrass)) {
     lucarioGrass.used = true; startLucario(); return;
@@ -418,6 +439,7 @@ function overlaps(a, b){
 }
 
 function drawOverworld(){
+  if (level > 1) { drawExtraLevel(); return; }
   ctx.fillStyle = '#7cc96b'; ctx.fillRect(0,0,W,H);
   ctx.fillStyle = 'rgba(0,0,0,0.04)';
   for (let y=0; y<H; y+=TILE) for (let x=0; x<W; x+=TILE) if (((x/TILE)+(y/TILE))%2===0) ctx.fillRect(x,y,TILE,TILE);
@@ -441,6 +463,7 @@ function drawOverworld(){
 
   drawPlayer();
 
+  drawLevelBadge('1/3 · Bosroute');
   // party badge
   const party = [];
   if (gotCharizard) party.push('🔥 Charizard');
@@ -451,6 +474,82 @@ function drawOverworld(){
     ctx.fillStyle='#fff';
     party.forEach((p,i)=> ctx.fillText(p, 18, 28+i*18));
   }
+}
+
+// ============================================================
+//  LEVEL 2 — collect three crystal keys via maths challenges
+//  LEVEL 3 — the volcanic arena and its champion
+// ============================================================
+function drawLevelBadge(text){
+  ctx.textAlign='right'; ctx.font='bold 17px Trebuchet MS';
+  ctx.fillStyle='rgba(0,0,0,.62)'; ctx.fillRect(W-250,10,240,34);
+  ctx.fillStyle='#fff'; ctx.fillText(text,W-20,33);
+}
+function enterLevel(n){
+  Object.keys(keys).forEach(k => keys[k] = false);
+  level = n;
+  player.x = 62; player.y = 272; player.dir = 'right';
+  battlebars.style.display='none'; STATE='LEVEL_INTRO'; flash();
+  const text = n === 2
+    ? 'LEVEL 2 — De IJsgrot. Drie kristallen openen de uitgang. Los bij elk kristal een rekensom op. Je mag blijven proberen!'
+    : 'LEVEL 3 — De Vulkanische Arena. De kampioen wacht! Kies slimme aanvallen en wissel je Pokémon als dat helpt.';
+  setHud(text,[{label:'Op avontuur! →',cls:'blue',onClick:()=>{hideHud();STATE='OVERWORLD';}}]);
+}
+function startCrystal(crystal){
+  STATE='LEVEL_INTRO';
+  Object.keys(keys).forEach(k => keys[k]=false);
+  function ask(message){
+    setHud(message, crystal.answers.map(answer=>({
+      label:String(answer),onClick:()=>{
+        if (answer !== crystal.correct) { ask('Bijna! Probeer opnieuw: '+crystal.question); return; }
+        crystal.used=true; crystals++; flash();
+        setHud('Goed gedaan! 💎 Kristal '+crystals+' van 3. '+(crystals===3?'De gouden uitgang is open!':'Zoek het volgende kristal.'),[
+          {label:'Verder →',cls:'blue',onClick:()=>{hideHud();STATE='OVERWORLD';}}
+        ]);
+      }
+    })));
+  }
+  ask(crystal.question);
+}
+function drawExtraLevel(){
+  const cave = level === 2;
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,cave?'#153b59':'#3c1722'); g.addColorStop(1,cave?'#3f7799':'#662d2b');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=cave?'rgba(181,235,255,.09)':'rgba(255,154,79,.10)';
+  for(let y=0;y<H;y+=TILE)for(let x=0;x<W;x+=TILE)if(((x/TILE)+(y/TILE))%2===0)ctx.fillRect(x,y,TILE,TILE);
+  if(cave){
+    for(let i=0;i<18;i++){
+      const x=18+i*54; const y=i%2===0?36:H-35;
+      ctx.fillStyle='#92d8ee'; ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+13,y+(i%2===0?48:-48));ctx.lineTo(x+30,y);ctx.closePath();ctx.fill();
+    }
+    for(const c of crystalZones){
+      if(c.used) continue;
+      const x=c.x+c.w/2,y=c.y+c.h/2;
+      ctx.fillStyle='rgba(119,240,255,.3)';ctx.beginPath();ctx.arc(x,y,34,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#a8f4ff';ctx.beginPath();ctx.moveTo(x,y-27);ctx.lineTo(x+20,y);ctx.lineTo(x,y+27);ctx.lineTo(x-20,y);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#fff';ctx.fillRect(x-2,y-14,4,10);
+    }
+    ctx.fillStyle=crystals===3?'#ffc751':'#273646';
+    ctx.fillRect(caveExit.x,caveExit.y,caveExit.w,caveExit.h);
+    ctx.strokeStyle='#e6eef7';ctx.lineWidth=3;ctx.strokeRect(caveExit.x,caveExit.y,caveExit.w,caveExit.h);
+    ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle=crystals===3?'#322000':'#fff';ctx.fillText(crystals===3?'UITGANG →':'OP SLOT',caveExit.x+50,caveExit.y+55);
+    ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 17px Trebuchet MS';ctx.fillText('💎 Kristallen: '+crystals+'/3',20,32);
+    drawLevelBadge('2/3 · De IJsgrot');
+  }else{
+    ctx.fillStyle='#9c4932';ctx.fillRect(0,249,W,80);
+    for(let i=0;i<10;i++){
+      ctx.fillStyle='#ff904e';ctx.beginPath();ctx.ellipse(70+i*95,465,27,9,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ed6b34';ctx.beginPath();ctx.ellipse(70+i*95,80,22,6,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#f8c56d';ctx.fillRect(championZone.x-9,championZone.y-9,championZone.w+18,championZone.h+18);
+    ctx.fillStyle='#5d2b24';ctx.fillRect(championZone.x,championZone.y,championZone.w,championZone.h);
+    drawTrainerFigure(championZone.x+championZone.w/2,championZone.y+72,1.3);
+    ctx.textAlign='center';ctx.font='bold 18px Trebuchet MS';ctx.fillStyle='#fff';ctx.fillText('↑ Kampioen Nova',championZone.x+championZone.w/2,championZone.y-22);
+    drawLevelBadge('3/3 · Vulkanische Arena');
+    ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 16px Trebuchet MS';ctx.fillText('🏅 Alle kristallen verzameld!',20,32);
+  }
+  drawPlayer();
 }
 
 function drawGrassPatch(g, color){
@@ -592,7 +691,7 @@ function updateBars(){
 function drawBattleScene(){
   // Background fills the whole canvas first (not shaken) so no black edges show.
   const g = ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0, '#3a2a5e'); g.addColorStop(1, '#1c1430');
+  g.addColorStop(0,battle.champion?'#702921':'#3a2a5e'); g.addColorStop(1,battle.champion?'#28151b':'#1c1430');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
 
   // Decaying shake offset applied only to the platforms + Pokémon.
@@ -716,23 +815,30 @@ const TRAINER_TEAM = [
   { key:'gengar',   name:'Gengar',   max:95 },
   { key:'mewtwo',   name:'Mewtwo',   max:150 },
 ];
-function startTrainer(){
+const CHAMPION_TEAM = [
+  { key:'lucario', name:'Lucario', max:115, weak:['Flamethrower','Aura Sphere'] },
+  { key:'charizard', name:'Charizard', max:125, weak:['Dragon Claw','Aura Sphere'] },
+  { key:'mewtwo', name:'Mewtwo', max:190, weak:['Dragon Claw','Flash Cannon'] },
+];
+function startTrainer(champion=false){
   flash(); STATE = 'BATTLE';
   battle = { kind:'trainer', team:[ makeCharizard(), makeLucario() ], active:0,
-             busy:false, t:0, faint:null, dmgMult:1, ti:0, enemy:null };
+             busy:false, t:0, faint:null, dmgMult:1, ti:0, enemy:null,
+             roster:champion?CHAMPION_TEAM:TRAINER_TEAM,
+             opponent:champion?'Kampioen Nova':TRAINER_NAME, champion };
   battlebars.style.display = 'block';
   maxHudH = 0;
   sendTrainerMon(0, true);
 }
 function sendTrainerMon(i, first){
   battle.ti = i; battle.faint = null; battle.dmgMult = 1;
-  const mon = TRAINER_TEAM[i];
-  battle.enemy = { key:mon.key, name:mon.name, hp:mon.max, max:mon.max };
+  const mon = battle.roster[i];
+  battle.enemy = { key:mon.key, name:mon.name, hp:mon.max, max:mon.max, weak:mon.weak||[] };
   setEnemyName(mon.name); updateBars();
   const lead = first
-    ? `${TRAINER_NAME} verspert je pad! "Dus jij wilt de beste worden, ${playerName}? Bewijs het maar!" ${TRAINER_NAME} stuurt ${mon.name} eropuit!`
-    : `${TRAINER_NAME} stuurt ${mon.name} eropuit!`;
-  setHud(lead + ' Kies een actie:', trainerChoices());
+    ? `${battle.opponent} verspert je pad! "Dus jij wilt de beste worden, ${playerName}? Bewijs het maar!" ${battle.opponent} stuurt ${mon.name} eropuit!`
+    : `${battle.opponent} stuurt ${mon.name} eropuit!`;
+  setHud(lead + (battle.champion?' Tip: '+mon.weak.join(' of ')+' werkt extra goed!':' Kies een actie:'), trainerChoices());
 }
 function trainerChoices(){
   const list = activeMon().moves.map(m => ({ label:m.name, onClick:()=>doTrainerMove(m) }));
@@ -762,16 +868,23 @@ function doSwitch(idx){
 function doTrainerMove(m){
   if (battle.busy) return; battle.busy = true;
   const isMewtwo = battle.enemy.key === 'mewtwo';
-  const dealt = Math.round(m.dmg * battle.dmgMult);
+  const smart = battle.champion && battle.enemy.weak.some(n => m.name.startsWith(n));
+  const dealt = Math.round(m.dmg * battle.dmgMult * (smart?1.4:1));
   battle.enemy.hp = Math.max(0, battle.enemy.hp - dealt);
-  setHud(hitText(m), []); updateBars(); shake();
+  setHud(battle.champion ? `${activeMon().name} gebruikt ${m.name}!${smart?' Super effectief! ⭐':''}` : hitText(m), []); updateBars(); shake();
 
   if (battle.enemy.hp <= 0){
     battle.faint = { t:0 };
     setTimeout(()=> setHud(`${battle.enemy.name} is verslagen!`, []), 400);
     setTimeout(()=>{
-      if (battle.ti < TRAINER_TEAM.length - 1){ battle.busy = false; sendTrainerMon(battle.ti + 1, false); }
-      else winGame();
+      if (battle.ti < battle.roster.length - 1){ battle.busy = false; sendTrainerMon(battle.ti + 1, false); }
+      else if(battle.champion) winGame();
+      else {
+        battlebars.style.display='none';
+        setHud(`Rivaal Shade verslagen! 🏅 ${playerName}, je hebt nog twee levels te gaan. Op naar de IJsgrot!`,[
+          {label:'Naar level 2 →',cls:'blue',onClick:()=>enterLevel(2)}
+        ]);
+      }
     }, 1800);
     return;
   }
@@ -789,7 +902,7 @@ function enemyAttack(isMewtwo){
       setHud(`De aanval van ${battle.enemy.name} ketst af op jouw strijdlustige ${pm.name}!`, []);
     }
   } else {
-    const dmg = isMewtwo ? (12 + Math.floor(Math.random()*9)) : (8 + Math.floor(Math.random()*7));
+    const dmg = (isMewtwo ? (12 + Math.floor(Math.random()*9)) : (8 + Math.floor(Math.random()*7))) + (battle.champion?5:0);
     pm.hp = Math.max(pm.max*FLOOR_RATIO, pm.hp - dmg);
     setHud(`${battle.enemy.name} slaat terug met een krachtige aanval!`, []);
   }
@@ -803,7 +916,7 @@ function winGame(){
   battlebars.style.display = 'none'; hideHud(); STATE = 'WIN';
   document.getElementById('winTitle').textContent = `Gefeliciteerd, ${playerName}! 🎉`;
   document.getElementById('winText').textContent =
-    `Je hebt ${TRAINER_NAME} én de legendarische Mewtwo verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
+    `Je hebt alle drie de levels voltooid, de drie kristallen verzameld én Kampioen Nova verslagen! Je bent een echte Pokémon-meester, ${playerName}.`;
   spawnConfetti(); showScreen('win');
 }
 document.getElementById('toPoemBtn').onclick = () => {
@@ -832,6 +945,7 @@ function loop(){
   dpad.classList.toggle('active', STATE === 'OVERWORLD');
   switch(STATE){
     case 'OVERWORLD': updateOverworld(); drawOverworld(); break;
+    case 'LEVEL_INTRO': drawExtraLevel(); break;
     case 'OAK':       drawOakScene(); break;
     case 'BATTLE':    drawBattleScene(); break;
     case 'TITLE':     ctx.fillStyle='#0d2237'; ctx.fillRect(0,0,W,H); break;
